@@ -13,6 +13,3 @@ ponytail-*.gif
 # Claude Code local settings (machine-specific permission grants)
 .claude/settings.local.json
 
-# Claude Code writes these when it loads the band's hooks module from this folder
-.claude-plugin/types/
-/tsconfig.json

@@ -50,10 +50,9 @@ function activate(mode) {
 
   // 3. Detect missing statusline config — nudge Claude to help set it up
   try {
-    const isWindows = process.platform === 'win32';
     let statusCommand = null;
     if (fs.existsSync(settingsPath)) {
-      // Strip UTF-8 BOM some editors prepend on Windows (breaks JSON.parse)
+      // Strip a UTF-8 BOM some editors prepend (breaks JSON.parse)
       const raw = fs.readFileSync(settingsPath, 'utf8').replace(/^\uFEFF/, '');
       const settings = JSON.parse(raw);
       if (settings.statusLine) {
@@ -65,23 +64,17 @@ function activate(mode) {
     // plugin version that has since been deleted. Only absolute paths are checked,
     // so ~ or $HOME forms are never mistaken for missing files.
     const ref = statusCommand &&
-      statusCommand.match(/"([^"]*ponytail-statusline\.(?:sh|ps1))"|(\S*ponytail-statusline\.(?:sh|ps1))/);
+      statusCommand.match(/"([^"]*ponytail-statusline\.sh)"|(\S*ponytail-statusline\.sh)/);
     const refPath = ref ? (ref[1] || ref[2]) : null;
     // isShellSafe keeps quotes, newlines and shell metacharacters from
     // settings.json out of the model context.
-    // On Windows only drive-letter or UNC paths count: a Git Bash path such as
-    // /c/Users/... is absolute to Node but does not resolve, so it would be
-    // flagged as broken while it works.
-    const checkable = refPath && isShellSafe(refPath) && path.isAbsolute(refPath) &&
-      (!isWindows || /^([A-Za-z]:[\\/]|\\\\)/.test(refPath));
+    const checkable = refPath && isShellSafe(refPath) && path.isAbsolute(refPath);
     const stalePath = checkable && !fs.existsSync(refPath) ? refPath : null;
 
     // The plugin root is a versioned cache dir (.../ponytail/4.12.0/) that Claude
     // Code deletes on update, so a statusLine pointing into it goes blank after the
-    // next update (#1032). Point it at a copy in the config dir instead. A statusLine
-    // that already runs ponytail keeps its script type, so its copy stays fresh.
-    const usePs1 = refPath ? refPath.endsWith('.ps1') : isWindows;
-    const scriptName = usePs1 ? 'ponytail-statusline.ps1' : 'ponytail-statusline.sh';
+    // next update (#1032). Point it at a copy in the config dir instead.
+    const scriptName = 'ponytail-statusline.sh';
     const scriptPath = path.join(claudeDir, scriptName);
 
     // Nudge at most once — the flag file marks that the user has already seen
@@ -118,9 +111,7 @@ function activate(mode) {
           "quoting it for your shell. Keep the rest of the command. " +
           "Proactively offer to fix this for the user on first interaction.";
       } else if (isShellSafe(scriptPath)) {
-        const command = isWindows
-          ? `powershell -ExecutionPolicy Bypass -File "${scriptPath}"`
-          : `bash "${scriptPath}"`;
+        const command = `bash "${scriptPath}"`;
         const statusLineSnippet =
           '"statusLine": { "type": "command", "command": ' + JSON.stringify(command) + ' }';
         output += "\n\n" +

@@ -1,15 +1,15 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
-  "name": "ponytail",
-  "description": "Lazy senior dev mode for Claude Code. The best code is the code you never wrote.",
+  "name": "solertia",
+  "description": "A task-to-PR harness for Claude Code, with the ponytail lazy-senior ruleset.",
   "owner": {
-    "name": "Dietrich Gebert",
-    "url": "https://github.com/DietrichGebert"
+    "name": "Dilan Pauli",
+    "url": "https://github.com/dilan-pauli"
   },
   "plugins": [
     {
-      "name": "ponytail",
-      "description": "Forces the laziest solution that works. YAGNI, stdlib first, one line over fifty.",
+      "name": "solertia",
+      "description": "Task to reviewed PR: sized workflow, clean-context review, manifest-driven guard hooks, ponytail mode.",
       "source": "./",
       "category": "productivity"
     }

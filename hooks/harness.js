@@ -1,0 +1,152 @@
+// solertia: shared helpers for the guard hooks, driven by .claude/harness.json in the repo.
+
+const fs = require('fs');
+const path = require('path');
+const { spawnSync } = require('child_process');
+
+const MANIFEST = path.join('.claude', 'harness.json');
+
+// A trailing '!' marks a required key. '*' is the type of every key of a map.
+const S = 'string';
+const LIST = [S];
+const SHAPE = {
+  mainBranch: S,
+  init: S,
+  verify: { fast: S, full: S },
+  docs: { specs: S, plans: S, glossary: S, rules: S },
+  acceptance: { red: S, scenarios: LIST, tests: LIST, assertion: 'regex', skip: 'regex' },
+  onEdit: {
+    lint: { command: 'string!', files: LIST },
+    forbidden: [{ pattern: 'regex!', files: LIST, except: LIST, fix: 'string!' }],
+  },
+  onStop: { command: 'string!', files: LIST },
+  onCommit: LIST,
+  protect: { noRead: LIST, allowRead: LIST, noEdit: { '*': S }, immutable: { '*': S } },
+  browserCheck: { appUrl: S, personas: S },
+};
+
+function check(value, shape, at, errors) {
+  if (typeof shape === 'string') {
+    const type = shape.replace(/!$/, '');
+    if (typeof value !== 'string') return errors.push(`${at} must be a string`);
+    if (type === 'regex') {
+      try { new RegExp(value); } catch (e) { errors.push(`${at} is not a valid regex: ${e.message}`); }
+    }
+    return;
+  }
+  if (Array.isArray(shape)) {
+    if (!Array.isArray(value)) return errors.push(`${at} must be an array`);
+    value.forEach((item, i) => check(item, shape[0], `${at}[${i}]`, errors));
+    return;
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return errors.push(`${at} must be an object`);
+  for (const [key, sub] of Object.entries(shape)) {
+    if (typeof sub === 'string' && sub.endsWith('!') && value[key] === undefined) errors.push(`${at}.${key} is required`);
+  }
+  for (const [key, item] of Object.entries(value)) {
+    const sub = shape[key] || shape['*'];
+    if (key === '$schema') continue;
+    if (!sub) errors.push(`${at}.${key} is not a known key`);
+    else check(item, sub, `${at}.${key}`, errors);
+  }
+}
+
+function validate(manifest) {
+  const errors = [];
+  check(manifest, SHAPE, 'harness.json', errors);
+  return errors;
+}
+
+// The nearest folder holding .claude/harness.json, from the session's cwd up to the repo root. Uses the
+// cwd, not CLAUDE_PROJECT_DIR, which always names the main checkout: a worktree is judged on its own files.
+function findRoot(cwd) {
+  let dir = path.resolve(cwd || process.env.CLAUDE_PROJECT_DIR || process.cwd());
+  for (;;) {
+    if (fs.existsSync(path.join(dir, MANIFEST))) return dir;
+    if (fs.existsSync(path.join(dir, '.git'))) return null;
+    const parent = path.dirname(dir);
+    if (parent === dir) return null;
+    dir = parent;
+  }
+}
+
+// { root, manifest } | { root, errors } | null when the repo has no manifest.
+function loadManifest(cwd) {
+  const root = findRoot(cwd);
+  if (!root) return null;
+  let manifest;
+  try {
+    manifest = JSON.parse(fs.readFileSync(path.join(root, MANIFEST), 'utf8').replace(/^﻿/, ''));
+  } catch (e) {
+    return { root, errors: [`harness.json is not valid JSON: ${e.message}`] };
+  }
+  const errors = validate(manifest);
+  return errors.length ? { root, errors } : { root, manifest };
+}
+
+// Repo-relative posix path, or null when the file is outside the repo.
+function relative(root, file) {
+  const rel = path.relative(root, path.resolve(root, file));
+  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return null;
+  return rel.split(path.sep).join('/');
+}
+
+// A pattern without a '/' matches the file name anywhere, as in .gitignore.
+function matches(rel, file, patterns) {
+  return (patterns || []).some((p) => p.includes('/')
+    ? rel !== null && path.matchesGlob(rel, p)
+    : path.matchesGlob(path.basename(file), p));
+}
+
+// Comment-only lines, so a rule quoted in a comment doesn't trip the scan.
+const COMMENT = /^\s*(\/\/|\/\*|\*|#)/;
+
+function violations(manifest, rel, abs, text) {
+  const code = text.split('\n').filter((line) => !COMMENT.test(line)).join('\n');
+  return ((manifest.onEdit || {}).forbidden || [])
+    .filter((rule) => matches(rel, abs, rule.files || ['**']) && !matches(rel, abs, rule.except))
+    .filter((rule) => new RegExp(rule.pattern, 'm').test(code))
+    .map((rule) => `/${rule.pattern}/ is forbidden here. Fix: ${rule.fix}`);
+}
+
+function quote(arg) {
+  return `'${arg.replace(/'/g, `'\\''`)}'`;
+}
+
+function runCommand(command, root, vars = {}) {
+  const text = command.replace(/\{(file|slug)\}/g, (m, name) => (vars[name] === undefined ? m : quote(vars[name])));
+  const res = spawnSync(text, { cwd: root, shell: true, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  return { ok: res.status === 0, output: `${res.stdout || ''}${res.stderr || ''}${res.error ? res.error.message : ''}` };
+}
+
+function head(text, lines) {
+  return text.trim().split('\n').slice(0, lines).join('\n');
+}
+
+// Exit 2 hands the message to Claude: PreToolUse blocks the call, PostToolUse and Stop feed it back.
+function block(message) {
+  fs.writeSync(2, message.endsWith('\n') ? message : `${message}\n`);
+  process.exit(2);
+}
+
+// Reads the hook JSON from stdin and calls handler(input). Never waits forever (#443, #790): a guard that
+// cannot read its input lets the call through.
+function onInput(handler) {
+  let raw = '';
+  let done = false;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    let input = null;
+    try { input = JSON.parse(raw.replace(/^﻿/, '')); } catch (e) {}
+    if (input) handler(input);
+    process.exit(0);
+  };
+  process.stdin.setEncoding('utf8');
+  process.stdin.on('data', (chunk) => { raw += chunk; });
+  process.stdin.on('end', finish);
+  process.stdin.on('error', finish);
+  setTimeout(finish, 1000);
+}
+
+module.exports = { MANIFEST, block, findRoot, head, loadManifest, matches, onInput, relative, runCommand, validate, violations };

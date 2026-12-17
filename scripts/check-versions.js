@@ -17,7 +17,7 @@ const VERSION_FILES = [
 
 function readVersion(relPath) {
   try {
-    // Strip a UTF-8 BOM some Windows editors prepend (breaks JSON.parse).
+    // Strip a UTF-8 BOM some editors prepend (breaks JSON.parse).
     const raw = fs.readFileSync(path.join(root, relPath), 'utf8').replace(/^\uFEFF/, '');
     return JSON.parse(raw).version;
   } catch (e) {
