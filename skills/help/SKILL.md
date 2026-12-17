@@ -26,6 +26,7 @@ Level sticks until changed or session end.
 |-------|---------|--------------|
 | **ponytail** | `/ponytail` | Lazy mode itself: least new code, clear replies that name skipped work and risks. |
 | **review** | `/solertia:review` | Quality review of a diff: bugs, security, load, missing tests, speed, what to cut. Each finding says what goes wrong and how to fix it. |
+| **review-agent-pr** | `/solertia:review-agent-pr` | Evidence brief on someone else's or an agent's PR: intent, a blind read of the diff, verification by running it, what their harness missed. No verdict: you decide. |
 | **audit** | `/solertia:audit` | The same quality review for the whole repo, ranked. |
 | **debt** | `/solertia:debt` | Harvest `shortcut:` comments into a tracked ledger. |
 | **task** | `/solertia:task` | A task in, a reviewed GitHub PR out: sized to a small or large path, local review, PR, then CI and comments until only your merge is left. Runs only when you call it. |

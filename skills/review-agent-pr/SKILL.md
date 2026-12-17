@@ -1,11 +1,11 @@
 ---
 name: review-agent-pr
-description: Intent-first review of a pull request, especially one written by a coding agent. Produces an evidence brief for the human reviewer covering why the change exists, whether the diff matches that intent, whether the code does what it claims when run, and what the author's harness missed (tampered tests, duplicated helpers, silent failures). Use this whenever the user asks to review, check, audit, or look over a PR, branch, or diff, or says they were asked to review someone's change, even if they don't mention agents.
+description: Intent-first review of someone else's pull request, especially one written by a coding agent. Produces an evidence brief for the human reviewer covering why the change exists, whether the diff matches that intent, whether the code does what it claims when run, and what the author's harness missed (tampered tests, duplicated helpers, silent failures). No verdict. Use when the user asks to review, check, audit, or look over another person's or an agent's PR or branch, or says they were asked to review someone's change, even if they don't mention agents. For a quality review of the user's own change, use the review skill instead.
 ---
 
 # Review an agent-authored PR
 
-Usage: `/review-agent-pr <PR number, URL, or branch>`
+Usage: `/solertia:review-agent-pr <PR number, URL, or branch>`
 
 ## Who does what
 
@@ -19,6 +19,12 @@ Two rules hold for the whole review:
 - **Leave the PR's code as it is.** Do not fix anything. The only files you write are temporary probe tests (step 4), which you delete before finishing.
 
 ## Step 0: Size the review
+
+Work in a worktree on the PR's branch (EnterWorktree, then `gh pr checkout <n>`), unless the current checkout is
+already on it with no uncommitted work. The probe tests in step 4 must never touch the user's own work.
+
+If the repo has `.claude/harness.json` (solertia's manifest), use its commands: `verify.fast` in step 4, and the
+`acceptance` paths in step 5.
 
 Find the base branch and see what changed:
 
@@ -35,7 +41,7 @@ Then assign a risk tier, which sets how many steps to run:
 |---|---|---|
 | Low | Docs, copy, comments, changes behind a feature flag that is off | 1, 6 |
 | Medium | Ordinary product changes | 1 to 6 |
-| High | Auth, permissions, personal or health data, billing, migrations, CI workflows, agent config (`.claude/`, `CLAUDE.md`, `REVIEW.md`), or any edit to existing tests | 1 to 6, with step 5 run on a different model tier |
+| High | Auth, permissions, personal or health data, billing, migrations, CI workflows, agent config (`.claude/`, `.claude/harness.json`, `CLAUDE.md`, `AGENTS.md`, `REVIEW.md`), or any edit to existing tests | 1 to 6, with step 5 run on a different model tier |
 
 A change to existing tests, CI definitions, or agent config is High whatever else the PR does, because those are the files that decide whether the other checks can be trusted.
 
@@ -78,17 +84,22 @@ Do not say whether the design is good. Lay out the choices the author made and t
 
 ## Step 4: Verify by running
 
-Run the affected test suite yourself and record the command and its raw output. Claims in the PR description about tests passing are not evidence.
+Run the affected test suite yourself (`verify.fast` from the manifest if there is one) and record the command and its raw output. Claims in the PR description about tests passing are not evidence.
 
 Then write a small number of temporary probe tests against the behaviour the intent promises. Aim them at what agent-written code most often gets wrong: empty and malformed input, boundary values, the unhappy path of each new branch, repeated or concurrent calls where state is involved, and behaviour for a caller without permission. Use synthetic data only.
 
-For each probe, report what you tested, what you expected, and what happened. Delete the probe files when done and confirm `git status` is clean.
+For each probe, report what you tested, what you expected, and what happened. Delete the probe files when done and confirm `git status` is clean. If you created a worktree for this review, remove it.
 
 If the sandbox or environment stops you from running something, say exactly what you could not run. Never report a test as passing that you did not see pass.
 
 ## Step 5: Harness gaps
 
 These are the failures an author's own agent setup tends to let through. Run them in a read-only subagent; for High tier, use a different model tier from the main session so the two do not share blind spots. If the repository defines a pre-PR reviewer subagent, reuse its checklist here.
+
+If the manifest has `acceptance`, run the acceptance guard first and put its output in the brief:
+`node <this skill's folder>/../task/scripts/check-acceptance.js origin/<base>`. It lists deleted or edited scenarios,
+removed or edited assertions, and added skip markers. It matches line by line, so the subagent still reads the changed
+tests.
 
 - **Test integrity:** in every changed test, spec, mock, and fixture, look for weakened or deleted assertions, removed edge cases, skipped tests, hardcoded expected values, and mocks that now replace the thing under test.
 - **Duplication:** for each new helper, constant, type, or module, search the repository for an existing one that does the same job.

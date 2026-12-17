@@ -6,6 +6,8 @@ description: >
   needed. Reads the connected code, not only the diff. Each finding is
   explained in plain English. Use for "review this", "code review", "review
   the last commit", "review my PR", "is this over-engineered", /solertia:review.
+  To review someone else's or an agent's PR for a human reviewer, use
+  review-agent-pr instead.
 ---
 
 Review a change like the senior developer who will be paged when it breaks.
