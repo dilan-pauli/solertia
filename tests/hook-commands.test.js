@@ -109,9 +109,9 @@ for (const script of ['ponytail-mode-tracker.js', 'ponytail-activate.js', 'guard
   });
 }
 
-test('the Claude manifest points at the hook config and the band module', () => {
+test('the Claude manifest points at the hook config', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(root, '.claude-plugin', 'plugin.json'), 'utf8'));
-  assert.deepEqual(manifest.hooks, [`./${HOOKS_JSON}`, './hooks/claude-band.json'],
+  assert.deepEqual(manifest.hooks, [`./${HOOKS_JSON}`],
     'the manifest must not rely on root hooks auto-discovery');
 });
 

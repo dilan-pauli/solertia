@@ -32,7 +32,6 @@ moving onto the plugin and deleting its own copies.
 - agents: `reviewer`, `runtime-evaluator`, `pipeline-reviewer`
 - hooks: the existing ponytail hooks, plus the guard hooks below
 - scripts: `skills/task/scripts/check-acceptance.js` and `skills/retro/scripts/digest.py`, next to the skills that run them
-- band and ledger, unchanged
 
 **Project contract** (each repo provides it, and the plugin only reads it): `.claude/harness.json`, plus the files it
 points to. The plugin never hardcodes a path such as `apps/core-engine`.
@@ -316,7 +315,4 @@ Phases 1 to 5 ship together in one PR in this repo, at the user's request. Phase
   job better.
 - **The reviewer loading a skill.** The `reviewer` agent has the Skill tool and is told to load `solertia:review`, or to
   read the path the brief gives. The first real run shows which of the two works.
-- **Band state keys.** The band still mounts and stores under `plugin: 'ponytail'` (`hooks/band/register.tsx`). Its
-  commands now point at `solertia:*`. Check in a real session whether the mod API ties those keys to the plugin
-  name.
 - **`path.matchesGlob`** needs Node 22.5 or later. On 22.24 it prints no warning.

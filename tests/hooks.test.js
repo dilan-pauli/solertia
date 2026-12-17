@@ -425,28 +425,6 @@ assert.equal(result.status, 0, result.stderr);
 assert.equal(result.stdout, '');
 assert.equal(fs.readFileSync(defFlag, 'utf8'), 'ultra', 'invalid mode must preserve the active session mode');
 
-// `/ponytail band` hides and shows the Claude Code band (hooks/band); the level stays.
-const bandFlag = path.join(defHome, '.claude', '.ponytail-band');
-const band = arg => run('ponytail-mode-tracker.js', defEnv, JSON.stringify({ prompt: ('/ponytail band ' + arg).trim() }));
-result = band('');
-assert.equal(result.status, 0, result.stderr);
-assert.match(result.stdout, /PONYTAIL BAND OFF/);
-assert.equal(fs.readFileSync(bandFlag, 'utf8'), 'off', '/ponytail band must hide a shown band');
-assert.equal(fs.readFileSync(defFlag, 'utf8'), 'ultra', '/ponytail band must not change the level');
-band('off');
-assert.equal(fs.readFileSync(bandFlag, 'utf8'), 'off', '/ponytail band off must keep a hidden band hidden');
-result = band('');
-assert.match(result.stdout, /PONYTAIL BAND ON/);
-assert.equal(fs.existsSync(bandFlag), false, 'a second /ponytail band must show it again');
-band('on');
-assert.equal(fs.existsSync(bandFlag), false, '/ponytail band on must keep a shown band shown');
-// `/ponytail band import` starts the import in the background and leaves the band and level alone.
-result = band('import');
-assert.equal(result.status, 0, result.stderr);
-assert.match(result.stdout, /PONYTAIL BAND IMPORT/);
-assert.equal(fs.existsSync(bandFlag), false, '/ponytail band import must not hide the band');
-assert.equal(fs.readFileSync(defFlag, 'utf8'), 'ultra', '/ponytail band import must not change the level');
-
 // review is not a valid default (#377) — the command is ignored, config unchanged.
 result = run('ponytail-mode-tracker.js', defEnv, JSON.stringify({ prompt: '/ponytail default review' }));
 assert.equal(result.status, 0, result.stderr);

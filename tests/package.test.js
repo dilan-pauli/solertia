@@ -6,11 +6,6 @@ const path = require('path');
 
 const root = path.join(__dirname, '..');
 
-test('Claude keeps webhook task names off by default', () => {
-  const manifest = JSON.parse(fs.readFileSync(path.join(root, '.claude-plugin', 'plugin.json'), 'utf8'));
-  assert.equal(manifest.userConfig.sendNames.default, false);
-});
-
 test('Claude can auto-invoke the ponytail skill for any coding task', () => {
   const skill = fs.readFileSync(path.join(root, 'skills', 'ponytail', 'SKILL.md'), 'utf8');
   assert.match(skill, /any coding task/i);

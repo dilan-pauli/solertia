@@ -137,7 +137,7 @@ Agents: `solertia:reviewer`, `solertia:runtime-evaluator`, `solertia:pipeline-re
 | `hooks/harness.js` | shared engine for the guard hooks: finds and validates the manifest, matches paths, runs commands |
 | `hooks/guard-files.js`, `guard-git.js`, `check-edit.js`, `check-stop.js` | the four guard hooks |
 | `hooks/claude-hooks.json` | which hook runs on which event |
-| `hooks/ponytail-*.js`, `hooks/band/` | ponytail mode, its statusline and the task band |
+| `hooks/ponytail-*.js` | ponytail mode and its statusline |
 | `skills/<name>/SKILL.md` | one folder per command; `task/scripts/` holds the acceptance guard, `retro/scripts/` the digest, `setup/templates/` the scaffold |
 | `agents/` | the three agents |
 | `docs/design.md` | why it is built this way |
