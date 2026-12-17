@@ -220,7 +220,7 @@ with `PONYTAIL_SUBAGENT_MATCHER`.
 
 ## Guard hooks
 
-Written in node, in the style of the existing hooks: `${CLAUDE_PLUGIN_ROOT}` launcher, `node --test`, and Windows tests.
+Written in node, in the style of the existing hooks: `${CLAUDE_PLUGIN_ROOT}` launcher and `node --test`. Linux and macOS only.
 Each hook first finds the session root and its manifest. With no manifest, it exits 0.
 
 | Hook | Event | Does | Replaces in ride-signup |
@@ -234,8 +234,8 @@ The `plugin.json` manifest reference has no permissions field. Whether a `settin
 `permissions` is not verified. The design does not depend on it: `guard-git.js` does what ride-signup's `deny` rules did,
 and `/solertia:setup` writes the same deny list into the project's `.claude/settings.json` as a second layer.
 
-All four are registered in `hooks/claude-hooks.json` with the existing launcher. That way the Windows, launcher and
-no-freeze tests cover them too. If a guard cannot read its stdin within 1 s, it lets the call through, as the other
+All four are registered in `hooks/claude-hooks.json` with the existing launcher. That way the launcher and no-freeze
+tests cover them too. If a guard cannot read its stdin within 1 s, it lets the call through, as the other
 hooks do (#443).
 
 Cost: PreToolUse on `Read` and `Bash` starts node on every call in every project. `guard-git.js` checks the command

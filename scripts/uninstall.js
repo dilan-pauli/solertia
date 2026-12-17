@@ -8,7 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const { getConfigPath, getClaudeDir } = require('../hooks/ponytail-config');
 
-const STATUSLINE_SCRIPT = /(?:^|[\s"'\\/])ponytail-statusline\.(?:sh|ps1)(?=$|[\s"'])/;
+const STATUSLINE_SCRIPT = /(?:^|[\s"'/])ponytail-statusline\.sh(?=$|[\s"'])/;
 
 function removeIfExists(filePath, label) {
   try {
@@ -27,10 +27,8 @@ if (fs.existsSync(modesDir)) {
   console.log(`Removed per-project mode flags: ${modesDir}`);
 }
 removeIfExists(getConfigPath(), 'config file');
-// Statusline script copies the activate hook keeps in the config dir (#1032).
-for (const name of ['ponytail-statusline.sh', 'ponytail-statusline.ps1']) {
-  removeIfExists(path.join(getClaudeDir(), name), 'statusline script');
-}
+// The statusline script copy the activate hook keeps in the config dir (#1032).
+removeIfExists(path.join(getClaudeDir(), 'ponytail-statusline.sh'), 'statusline script');
 
 const settingsPath = path.join(getClaudeDir(), 'settings.json');
 try {

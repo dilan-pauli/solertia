@@ -53,7 +53,7 @@ Default mode = `full`, auto-active every session. Change it:
 export PONYTAIL_DEFAULT_MODE=ultra
 ```
 
-**Config file** (`~/.config/ponytail/config.json`, Windows: `%APPDATA%\ponytail\config.json`):
+**Config file** (`~/.config/ponytail/config.json`):
 ```json
 { "defaultMode": "lite" }
 ```

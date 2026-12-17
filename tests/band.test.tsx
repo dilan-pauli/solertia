@@ -325,7 +325,6 @@ describe('metrics', () => {
     expect(inProject('/repo/shop/cart.py', '/repo/shop/')).toBe(true)
     expect(inProject('/tmp/scratch/drive.py', '/repo/shop')).toBe(false)
     expect(inProject('/repo/shop-old/cart.py', '/repo/shop')).toBe(false)
-    expect(inProject('C:\\Users\\a\\shop\\cart.py', 'C:/Users/a/shop')).toBe(true)
   })
 
   test('recognises test runs and their counts', () => {
@@ -453,17 +452,16 @@ test("another plugin's command runs without the band's hook, so its output is no
   expect(reads).toBe(0)
 })
 
-test('the Node helper path keeps the Windows drive or network share', () => {
-  expect(ledgerWriterPath('file:///C:/My%20Plugins/band/register.tsx')).toBe('C:/My Plugins/band/ledger.js')
-  expect(ledgerWriterPath('file://server/share/My%20Plugins/band/register.tsx')).toBe('//server/share/My Plugins/band/ledger.js')
+test('the Node helper path is the decoded file path next to the band', () => {
+  expect(ledgerWriterPath('file:///home/u/My%20Plugins/band/register.tsx')).toBe('/home/u/My Plugins/band/ledger.js')
 })
 
-test('a resumed Windows session sends its old totals and both keys to the locked writer', async ($, on) => {
+test('a resumed session sends its old totals and both keys to the locked writer', async ($, on) => {
   mock.clock(on)
   mock.store(on)
-  const env: Record<string, string> = { OS: 'Windows_NT', XDG_CONFIG_HOME: 'C:/Users/u/.config' }
+  const env: Record<string, string> = { XDG_CONFIG_HOME: '/home/u/.config' }
   on('env.get', ($, e) => ({ value: env[e.name] }))
-  on('session.repo', () => ({ value: { root: 'C:/repo/shop' } }) as never)
+  on('session.repo', () => ({ value: { root: '/repo/shop' } }) as never)
   const session = 'abcd1234-1111-4111-8111-111111111111'
   on('session.id', () => ({ value: session }))
   on('session.turns', () => ({ value: 2 }))
@@ -485,15 +483,14 @@ test('a resumed Windows session sends its old totals and both keys to the locked
     }
     return { value: { exitCode: 1, stdout: '', stderr: '' } } as never
   })
-  on('fs.exists', ($, e) => ({ value: e.path.replace(/\\/g, '/').endsWith('/shop.csv') || e.path.endsWith(session + '.jsonl') }))
-  on('session.root', () => ({ value: 'C:/repo/shop' }))
+  on('fs.exists', ($, e) => ({ value: e.path.endsWith('/shop.csv') || e.path.endsWith(session + '.jsonl') }))
+  on('session.root', () => ({ value: '/repo/shop' }))
   const saved = { id: 'worker-a', started: '1970-01-01 00:00', completed: true, tokens: 31, turns: 1, agentMinutes: 0.5 }
   on('fs.read', () => ({ deny: 'file too large' }) as never)
   on('fs.list', () => ({ value: [] }))
   const written: string[] = []
   on('fs.write', ($, e) => {
-    // The engine writes the path with this OS's separator.
-    written.push(e.path.replace(/\\/g, '/'))
+    written.push(e.path)
     return { value: undefined }
   })
   const status: unknown[] = []
@@ -507,7 +504,7 @@ test('a resumed Windows session sends its old totals and both keys to the locked
   let copied = ''
   on('ui.copy', ($, e) => { copied = e.text; return { value: { isCopied: true as const } } })
   on('ui.toast', () => ({ value: undefined }))
-  await $.session.start({ cwd: 'C:/repo/shop', surface: null } as never)
+  await $.session.start({ cwd: '/repo/shop', surface: null } as never)
   const ui = await $.ui.mount({ plugin: 'ponytail', surface: 'terminal', ...BAND })
   await ui.press({ key: 'details' })
   expect(await ui.find({ type: 'Text', text: /^7 passed$/ })).toBeDefined()
@@ -525,8 +522,7 @@ test('a resumed Windows session sends its old totals and both keys to the locked
   expect(parseCsv(ledger!.row)[0].slice(4, 16)).toEqual(['0.40', '1', '2.5', '132', '22', '50', '2', '2', '1', '1 failed', 'full', 'model'])
   await $.turn.complete({ answer: '', durationMs: 6000, usage: { input_tokens: 10, output_tokens: 2, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } } as never)
   expect(JSON.stringify(status)).not.toContain('could not write the task ledger')
-  // Off Windows a C: path is relative, so the working dir comes in front of it: compare the end.
-  expect(ledger?.file.endsWith('C:/Users/u/.config/ponytail/band/shop.csv')).toBe(true)
+  expect(ledger?.file).toBe('/home/u/.config/ponytail/band/shop.csv')
   expect(ledger?.key).toBe(session + '-0')
   expect(ledger?.legacyKey).toBe('abcd1234-0')
   expect(ledger?.restoredKey).toBe(session + '-0')
@@ -535,7 +531,7 @@ test('a resumed Windows session sends its old totals and both keys to the locked
   expect(values[3]).toBe('Previous\rtask')
   expect(values.slice(6, 9)).toEqual(['2.6', '144', '24'])
   expect(written.length).toBe(2)
-  expect(written[0]?.endsWith('C:/Users/u/.config/ponytail/band/board.html')).toBe(true)
+  expect(written[0]).toBe('/home/u/.config/ponytail/band/board.html')
 })
 
 async function ledgerTurn(engine: Engine, on: On, opts: { usd: number; tokens?: number; durationMs?: number; prompt?: string; fail?: 'ledger' | 'list' | 'read' | 'board' | 'startup' | 'restore' }) {
@@ -840,27 +836,6 @@ test('the transcript is found with no classic hook, in its named folder or any o
   titles = { ...titles, [`${projects}/-wt/s2.jsonl`]: 'Refunds' }
   await $.turn.complete({ answer: '', durationMs: 1000 } as never)
   expect(rows.at(-1)).toContain('Refunds')
-})
-
-test('without HOME (Windows) the band reads its flags under USERPROFILE', async ($, on) => {
-  mock.clock(on)
-  mock.store(on)
-  on('env.get', ($, e) => ({ value: e.name === 'USERPROFILE' ? 'C:\\Users\\u' : undefined }))
-  // The engine may hand the path on with either separator, and off Windows a C: path is relative,
-  // so the working dir comes in front of it: compare the end.
-  const reads: string[] = []
-  on('fs.read', ($, e, next) => {
-    reads.push(e.path.replaceAll('\\', '/'))
-    return reads.at(-1)?.endsWith('C:/Users/u/.claude/.ponytail-band') ? { value: 'off' } : next(e)
-  })
-  on('ui.render', ($, e) => {
-    const { Text } = $.ui.resolve(e)
-    return <Text>prompt only</Text>
-  })
-  const ui = await $.ui.mount({ plugin: 'ponytail', surface: 'terminal', ...BAND })
-  expect(reads.some(path => path.endsWith('C:/Users/u/.claude/.ponytail-band'))).toBe(true)
-  expect(await ui.find({ key: 'level' })).toBeUndefined()
-  await ui.unmount()
 })
 
 test('another mod drawing above the prompt shows below the band, in compact and in details', async ($, on) => {

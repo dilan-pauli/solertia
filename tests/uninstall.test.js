@@ -41,8 +41,6 @@ fs.writeFileSync(configPath, JSON.stringify({ defaultMode: 'ultra' }));
 // #1032: the statusline script copy kept in the config dir.
 const statuslineCopyPath = path.join(claudeDir, 'ponytail-statusline.sh');
 fs.writeFileSync(statuslineCopyPath, '#!/usr/bin/env bash\n');
-const statuslinePs1CopyPath = path.join(claudeDir, 'ponytail-statusline.ps1');
-fs.writeFileSync(statuslinePs1CopyPath, '');
 
 const settingsPath = path.join(claudeDir, 'settings.json');
 fs.writeFileSync(settingsPath, JSON.stringify({
@@ -51,7 +49,6 @@ fs.writeFileSync(settingsPath, JSON.stringify({
 
 const env = {
   HOME: home,
-  USERPROFILE: home,
   XDG_CONFIG_HOME: path.join(temp, 'config-home'),
 };
 
@@ -62,7 +59,6 @@ assert.equal(fs.existsSync(modesDir), false, 'per-project mode flags must be rem
 assert.equal(fs.existsSync(nudgeFlagPath), false, 'statusline nudge flag must be removed');
 assert.equal(fs.existsSync(configPath), false, 'config file must be removed');
 assert.equal(fs.existsSync(statuslineCopyPath), false, 'statusline script copy must be removed (#1032)');
-assert.equal(fs.existsSync(statuslinePs1CopyPath), false, 'statusline .ps1 copy must be removed (#1032)');
 
 const settingsAfter = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
 assert.equal(
@@ -137,7 +133,7 @@ assert.equal(
 );
 
 // Running on an already-clean machine must not throw.
-result = runUninstall({ HOME: path.join(temp, 'home-empty'), USERPROFILE: path.join(temp, 'home-empty') });
+result = runUninstall({ HOME: path.join(temp, 'home-empty') });
 assert.equal(result.status, 0, result.stderr);
 
 console.log('uninstall script checks passed');

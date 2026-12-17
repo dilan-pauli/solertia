@@ -41,7 +41,7 @@ test('a partial default-mode write leaves the original config intact and retryab
   assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), {
     defaultMode: 'ultra', customSetting: 42, hideStatus: true,
   });
-  if (process.platform !== 'win32') assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+  assert.equal(fs.statSync(file).mode & 0o777, 0o600);
 });
 
 test('a failed config replacement leaves the old contents and no temporary files', (t) => {
@@ -78,9 +78,7 @@ test('a failed first config write does not publish a partial file', (t) => {
   assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { defaultMode: 'lite' });
 });
 
-test('updating a symlinked config preserves the link and private target permissions', {
-  skip: process.platform === 'win32' ? 'creating file symlinks requires additional Windows privileges' : false,
-}, (t) => {
+test('updating a symlinked config preserves the link and private target permissions', (t) => {
   const { root, file } = fixture(t);
   const target = path.join(root, 'managed-config.json');
   fs.writeFileSync(target, '{"defaultMode":"lite","managedSetting":42}', { mode: 0o600 });
@@ -95,9 +93,7 @@ test('updating a symlinked config preserves the link and private target permissi
   assert.deepEqual(fs.readdirSync(root).sort(), ['managed-config.json', 'ponytail']);
 });
 
-test('first save follows relative links to a missing configuration file', {
-  skip: process.platform === 'win32',
-}, (t) => {
+test('first save follows relative links to a missing configuration file', (t) => {
   const { root, file } = fixture(t);
   const target = path.join(root, 'managed.json');
   fs.symlinkSync('alias.json', file);
@@ -108,9 +104,7 @@ test('first save follows relative links to a missing configuration file', {
   assert.deepEqual(JSON.parse(fs.readFileSync(target, 'utf8')), { defaultMode: 'lite' });
 });
 
-test('a symlink ending in a separator cannot publish a regular file', {
-  skip: process.platform === 'win32',
-}, (t) => {
+test('a symlink ending in a separator cannot publish a regular file', (t) => {
   const { root, file } = fixture(t);
   fs.symlinkSync('../missing.json/', file);
   assert.throws(() => writeDefaultMode('lite'), { code: 'ENOENT' });
@@ -178,23 +172,6 @@ test('macOS config keeps its explicit ACL and group on replacement', {
   assert.equal(fs.statSync(file).gid, group === undefined ? stat.gid : group);
 });
 
-test('a Windows config keeps its protected access rules on replacement', {
-  skip: process.platform !== 'win32',
-}, (t) => {
-  const { file } = fixture(t);
-  fs.writeFileSync(file, '{}');
-  const { execFileSync } = require('node:child_process');
-  execFileSync('icacls.exe', [file, '/inheritance:d']);
-  const descriptor = () => execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
-    "$s = [Security.AccessControl.AccessControlSections]'Owner,Group,Access'; [IO.File]::GetAccessControl($env:PONYTAIL_TEST_CONFIG, $s).GetSecurityDescriptorSddlForm($s)"], {
-    env: { ...process.env, PONYTAIL_TEST_CONFIG: file }, encoding: 'utf8',
-  }).trim();
-  const before = descriptor();
-  assert.match(before, /D:P/);
-  assert.equal(writeDefaultMode('lite'), 'lite');
-  assert.equal(descriptor(), before);
-});
-
 for (const code of ['EACCES', 'EIO', 'EMFILE']) {
   test(`a ${code} config read failure leaves saved settings intact`, (t) => {
     const { file } = fixture(t);
@@ -218,7 +195,7 @@ for (const code of ['EACCES', 'EIO', 'EMFILE']) {
 }
 
 test('a writable but unreadable config is not replaced', {
-  skip: process.platform === 'win32' || process.getuid?.() === 0
+  skip: process.getuid?.() === 0
     ? 'POSIX read permissions require an unprivileged process'
     : false,
 }, (t) => {

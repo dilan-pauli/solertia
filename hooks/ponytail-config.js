@@ -5,8 +5,7 @@
 //   1. PONYTAIL_DEFAULT_MODE environment variable
 //   2. Config file defaultMode field:
 //      - $XDG_CONFIG_HOME/ponytail/config.json (any platform, if set)
-//      - ~/.config/ponytail/config.json (macOS / Linux fallback)
-//      - %APPDATA%\ponytail\config.json (Windows fallback)
+//      - ~/.config/ponytail/config.json
 //   3. 'full'
 
 const fs = require('fs');
@@ -44,11 +43,6 @@ function readModeFlag(file) {
     fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK | fs.constants.O_NOFOLLOW);
     const opened = fs.fstatSync(fd, { bigint: true });
     if (!opened.isFile() || opened.size > MAX_MODE_BYTES) return null;
-    // Windows has no O_NOFOLLOW. A concurrent rename can publish a new regular flag.
-    if (!fs.constants.O_NOFOLLOW) {
-      const matches = stat => stat.isFile() && stat.dev === opened.dev && stat.ino === opened.ino;
-      if (!matches(entry) && !matches(fs.lstatSync(file, { bigint: true }))) return null;
-    }
     const bytes = Buffer.alloc(MAX_MODE_BYTES + 1);
     const count = fs.readSync(fd, bytes, 0, bytes.length, 0);
     if (count > MAX_MODE_BYTES || BigInt(count) !== opened.size) return null;
@@ -87,21 +81,14 @@ function isDeactivationCommand(text) {
 // ponytail: only embed the plugin install path in a statusline shell command when
 // it's made of ordinary path characters. An allowlist beats escaping every shell's
 // metacharacters; a hostile clone path (quotes, &, $, backtick, ;, etc.) falls back
-// to manual setup instead. Allows : \ / for normal Windows and POSIX paths. Full
-// per-shell escaper only if a real need appears.
+// to manual setup instead. Full per-shell escaper only if a real need appears.
 function isShellSafe(p) {
-  return typeof p === 'string' && /^[A-Za-z0-9 _.\-:/\\~]+$/.test(p);
+  return typeof p === 'string' && /^[A-Za-z0-9 _.\-:/~]+$/.test(p);
 }
 
 function getConfigDir() {
   if (process.env.XDG_CONFIG_HOME) {
     return path.join(process.env.XDG_CONFIG_HOME, 'ponytail');
-  }
-  if (process.platform === 'win32') {
-    return path.join(
-      process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'),
-      'ponytail'
-    );
   }
   return path.join(os.homedir(), '.config', 'ponytail');
 }
@@ -128,7 +115,7 @@ function getDefaultMode() {
   // 2. Config file
   try {
     const configPath = getConfigPath();
-    // Strip UTF-8 BOM (common on Windows-saved files) so JSON.parse doesn't choke
+    // Strip a UTF-8 BOM so JSON.parse doesn't choke
     const config = JSON.parse(fs.readFileSync(configPath, 'utf8').replace(/^\uFEFF/, ''));
     const configMode = normalizeMode(config.defaultMode);
     if (configMode) {
@@ -175,34 +162,12 @@ function configWriteTarget(file) {
 
 function stageExistingConfig(source, staged, prior) {
   const { execFileSync } = require('child_process');
-  if (process.platform === 'win32') {
-    fs.closeSync(fs.openSync(staged, 'wx'));
-    // Access rules can be explicit or inherited. Verify the staged descriptor before publication.
-    const script = [
-      "$ErrorActionPreference = 'Stop'",
-      "$sections = [Security.AccessControl.AccessControlSections]'Owner,Group,Access'",
-      "$stage = $env:PONYTAIL_CONFIG_STAGE",
-      "$expected = [IO.File]::GetAccessControl($env:PONYTAIL_CONFIG_SOURCE, $sections).GetSecurityDescriptorSddlForm($sections)",
-      "$copy = [IO.File]::GetAccessControl($stage, $sections)",
-      "if ($copy.GetSecurityDescriptorSddlForm($sections) -cne $expected) {",
-      "  $copy.SetSecurityDescriptorSddlForm($expected, $sections)",
-      "  [IO.File]::SetAccessControl($stage, $copy)",
-      "  if ([IO.File]::GetAccessControl($stage, $sections).GetSecurityDescriptorSddlForm($sections) -cne $expected) { throw 'Config access rules could not be preserved' }",
-      "}",
-    ].join('\n');
-    const powershell = path.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-    execFileSync(powershell, ['-NoProfile', '-NonInteractive', '-Command', script], {
-      env: { ...process.env, PONYTAIL_CONFIG_SOURCE: source, PONYTAIL_CONFIG_STAGE: staged },
-      windowsHide: true, stdio: 'pipe',
-    });
-  } else {
-    // cp -p preserves POSIX ACLs. Some systems silently skip an owner or group they cannot set.
-    const cp = fs.existsSync('/bin/cp') ? '/bin/cp' : 'cp';
-    execFileSync(cp, ['-p', source, staged], { stdio: 'pipe' });
-    const copy = fs.statSync(staged);
-    if (copy.uid !== prior.uid || copy.gid !== prior.gid || copy.mode !== prior.mode) {
-      throw new Error('Cannot preserve config file ownership or permissions');
-    }
+  // cp -p preserves POSIX ACLs. Some systems silently skip an owner or group they cannot set.
+  const cp = fs.existsSync('/bin/cp') ? '/bin/cp' : 'cp';
+  execFileSync(cp, ['-p', source, staged], { stdio: 'pipe' });
+  const copy = fs.statSync(staged);
+  if (copy.uid !== prior.uid || copy.gid !== prior.gid || copy.mode !== prior.mode) {
+    throw new Error('Cannot preserve config file ownership or permissions');
   }
 }
 

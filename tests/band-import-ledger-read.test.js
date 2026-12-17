@@ -30,7 +30,7 @@ function fixture(t) {
 }
 
 test('a write-only target ledger retains its original bytes', {
-  skip: process.platform === 'win32' || process.getuid() === 0,
+  skip: process.getuid() === 0,
 }, t => {
   const { ledger, original } = fixture(t);
   fs.chmodSync(ledger, 0o200);

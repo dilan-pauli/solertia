@@ -89,8 +89,7 @@ const load = async ($: EngineInterface): Promise<Band> => ({ ...EMPTY, ...(await
 const union = (a: string[], b: string[]) => [...new Set([...a, ...b])]
 const base = (path: string) => path.replace(/\/+$/, '').split('/').pop() ?? path
 
-// Windows sets USERPROFILE, not HOME.
-const home = async ($: EngineInterface) => (await $.env.get('HOME')) ?? (await $.env.get('USERPROFILE'))
+const home = async ($: EngineInterface) => await $.env.get('HOME')
 const claudeDir = async ($: EngineInterface) => (await $.env.get('CLAUDE_CONFIG_DIR')) ?? `${await home($)}/.claude`
 
 // `/ponytail band` (the mode tracker) leaves "off" here to hide the band. Absent flag = shown.
@@ -120,7 +119,6 @@ const run = ($: EngineInterface, command: string, args = '') => $.command.run({ 
 type Options = { readonly [field: string]: unknown }
 
 // The session's sidebar name. grep, because $.fs.read refuses files over 4 MiB and transcripts grow past that.
-// shortcut: without grep (Windows) only a transcript under 4 MiB is read; findstr would lift that.
 async function readTitle($: EngineInterface, transcript: string): Promise<string | undefined> {
   if (transcript === '') return undefined
   const grep = await $.process.run(['grep', '-F', TITLE_RECORD, transcript]).catch(() => undefined)
@@ -159,16 +157,13 @@ async function sessionTranscript($: EngineInterface, session: string, saved: str
 }
 
 // Where the task ledgers and the board live.
-// shortcut: ~/.config only (XDG respected); Windows would want %APPDATA%.
 async function ledgerDir($: EngineInterface) {
   return `${(await $.env.get('XDG_CONFIG_HOME')) ?? `${await home($)}/.config`}/ponytail/band`
 }
 
 const ledgerFile = (dir: string, project: string) => `${dir}/${project.replace(/[^\w.-]/g, '_')}.csv`
 export function ledgerWriterPath(moduleUrl: string) {
-  const { hostname, pathname } = new URL('./ledger.js', moduleUrl)
-  const file = decodeURIComponent(pathname)
-  return hostname ? `//${hostname}${file}` : file.replace(/^\/([A-Za-z]:)/, '$1')
+  return decodeURIComponent(new URL('./ledger.js', moduleUrl).pathname)
 }
 const ledgerWriter = ledgerWriterPath(import.meta.url)
 
@@ -245,9 +240,8 @@ async function openBoard($: EngineInterface) {
   const indexed = await $.process.run(['node', ledgerWriter], { stdin }).catch(() => undefined)
   if (indexed?.exitCode !== 0) await $.ui.status('ponytail band: could not refresh thread details')
   const file = await writeBoard($, dir)
-  const windows = (await $.env.get('OS')) === 'Windows_NT'
-  const mac = !windows && (await $.process.run(['uname'])).stdout.trim() === 'Darwin'
-  await $.process.run(windows ? ['cmd', '/c', 'start', '', file] : [mac ? 'open' : 'xdg-open', file])
+  const mac = (await $.process.run(['uname'])).stdout.trim() === 'Darwin'
+  await $.process.run([mac ? 'open' : 'xdg-open', file])
 }
 
 async function taskToResume($: EngineInterface, dir: string, project: string, key: string, claimLegacy: boolean) {

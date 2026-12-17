@@ -110,7 +110,7 @@ function violations(manifest, rel, abs, text) {
 }
 
 function quote(arg) {
-  return process.platform === 'win32' ? `"${arg}"` : `'${arg.replace(/'/g, `'\\''`)}'`;
+  return `'${arg.replace(/'/g, `'\\''`)}'`;
 }
 
 function runCommand(command, root, vars = {}) {
@@ -129,8 +129,8 @@ function block(message) {
   process.exit(2);
 }
 
-// Reads the hook JSON from stdin and calls handler(input). Never waits forever: on Windows a PowerShell
-// wrapper can swallow stdin so 'end' never fires (#443, #790). A guard that cannot read its input lets the call through.
+// Reads the hook JSON from stdin and calls handler(input). Never waits forever (#443, #790): a guard that
+// cannot read its input lets the call through.
 function onInput(handler) {
   let raw = '';
   let done = false;

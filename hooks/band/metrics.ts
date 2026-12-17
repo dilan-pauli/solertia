@@ -62,11 +62,10 @@ export function callsIn(text: string, known: Map<string, string>, own: string[])
   return [...names]
 }
 
-// Whether a file lies under the project root; Windows paths may use either slash.
+// Whether a file lies under the project root.
 export function inProject(file: string, root: string): boolean {
-  const f = file.replace(/\\/g, '/')
-  const r = root.replace(/\\/g, '/').replace(/\/+$/, '')
-  return f === r || f.startsWith(`${r}/`)
+  const r = root.replace(/\/+$/, '')
+  return file === r || file.startsWith(`${r}/`)
 }
 
 const TEST_CMD = /\b(npm (run )?test|pnpm (run )?test|yarn test|bun test|npx (jest|vitest)|jest|vitest|pytest|python3? -m pytest|go test|cargo test|mvn test|gradle test|rspec|phpunit|dotnet test|node --test|deno test|make test)\b/

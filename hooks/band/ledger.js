@@ -30,14 +30,9 @@ function ownerGone(pid, issued, starts) {
     let start;
     try {
       const options = { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 1500 };
-      if (process.platform === 'win32') {
-        start = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
-          `(Get-Process -Id ${pid}).StartTime.ToUniversalTime().ToString("o")`], options).trim();
-      } else {
-        start = execFileSync('ps', ['-o', 'lstart=', '-p', String(pid)], {
-          ...options, env: { ...process.env, TZ: 'UTC', LC_ALL: 'C' },
-        }).trim() + ' GMT';
-      }
+      start = execFileSync('ps', ['-o', 'lstart=', '-p', String(pid)], {
+        ...options, env: { ...process.env, TZ: 'UTC', LC_ALL: 'C' },
+      }).trim() + ' GMT';
     } catch { /* A restricted process table may only expose the current boot. */ }
     starts.set(pid, Date.parse(start) || Date.now() - os.uptime() * 1000);
   }

@@ -13,7 +13,7 @@ function entries(dir) {
 function desktopRoot(projects) {
   if (path.resolve(projects) !== path.join(os.homedir(), '.claude', 'projects')) return;
   const base = process.platform === 'darwin' ? path.join(os.homedir(), 'Library', 'Application Support')
-    : process.platform === 'win32' ? process.env.APPDATA : process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config');
+    : process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config');
   return base && path.join(base, 'Claude', 'claude-code-sessions');
 }
 

@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node -e \"/*'*/require(path.join(process.env.CLAUDE_PLUGIN_ROOT.split(path.win32.sep).join(path.posix.sep),process.argv[1]))/*'*/\" hooks/ponytail-activate.js",
+            "command": "node -e \"require(path.join(process.env.CLAUDE_PLUGIN_ROOT,process.argv[1]))\" hooks/ponytail-activate.js",
             "timeout": 15,
             "statusMessage": "Loading ponytail mode..."
           }
@@ -18,7 +18,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node -e \"/*'*/require(path.join(process.env.CLAUDE_PLUGIN_ROOT.split(path.win32.sep).join(path.posix.sep),process.argv[1]))/*'*/\" hooks/ponytail-subagent.js",
+            "command": "node -e \"require(path.join(process.env.CLAUDE_PLUGIN_ROOT,process.argv[1]))\" hooks/ponytail-subagent.js",
             "timeout": 15,
             "statusMessage": "Loading ponytail mode..."
           }
@@ -30,7 +30,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node -e \"/*'*/require(path.join(process.env.CLAUDE_PLUGIN_ROOT.split(path.win32.sep).join(path.posix.sep),process.argv[1]))/*'*/\" hooks/ponytail-mode-tracker.js",
+            "command": "node -e \"require(path.join(process.env.CLAUDE_PLUGIN_ROOT,process.argv[1]))\" hooks/ponytail-mode-tracker.js",
             "timeout": 15,
             "statusMessage": "Tracking ponytail mode..."
           }
@@ -43,7 +43,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node -e \"/*'*/require(path.join(process.env.CLAUDE_PLUGIN_ROOT.split(path.win32.sep).join(path.posix.sep),process.argv[1]))/*'*/\" hooks/guard-files.js",
+            "command": "node -e \"require(path.join(process.env.CLAUDE_PLUGIN_ROOT,process.argv[1]))\" hooks/guard-files.js",
             "timeout": 10
           }
         ]
@@ -53,7 +53,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node -e \"/*'*/require(path.join(process.env.CLAUDE_PLUGIN_ROOT.split(path.win32.sep).join(path.posix.sep),process.argv[1]))/*'*/\" hooks/guard-git.js",
+            "command": "node -e \"require(path.join(process.env.CLAUDE_PLUGIN_ROOT,process.argv[1]))\" hooks/guard-git.js",
             "timeout": 600
           }
         ]
@@ -65,7 +65,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node -e \"/*'*/require(path.join(process.env.CLAUDE_PLUGIN_ROOT.split(path.win32.sep).join(path.posix.sep),process.argv[1]))/*'*/\" hooks/check-edit.js",
+            "command": "node -e \"require(path.join(process.env.CLAUDE_PLUGIN_ROOT,process.argv[1]))\" hooks/check-edit.js",
             "timeout": 120,
             "statusMessage": "Checking the edit..."
           }
@@ -77,7 +77,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node -e \"/*'*/require(path.join(process.env.CLAUDE_PLUGIN_ROOT.split(path.win32.sep).join(path.posix.sep),process.argv[1]))/*'*/\" hooks/check-stop.js",
+            "command": "node -e \"require(path.join(process.env.CLAUDE_PLUGIN_ROOT,process.argv[1]))\" hooks/check-stop.js",
             "timeout": 300,
             "statusMessage": "Running the stop check..."
           }
