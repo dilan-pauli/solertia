@@ -3,15 +3,14 @@
 
 const fs = require('fs');
 const path = require('path');
-const { MANIFEST, block, loadManifest, matches, onInput, relative } = require('./harness');
+const { MANIFEST, block, loadForFile, matches, onInput } = require('./harness');
 
 onInput((input) => {
   const file = input.tool_input && input.tool_input.file_path;
   if (!file) return;
-  const loaded = loadManifest(input.cwd);
+  const loaded = loadForFile(file, input.cwd);
   if (!loaded) return;
-  const abs = path.resolve(loaded.root, file);
-  const rel = relative(loaded.root, abs);
+  const { abs, rel } = loaded;
 
   if (loaded.errors) {
     if (rel === MANIFEST.split(path.sep).join('/')) return;

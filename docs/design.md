@@ -105,11 +105,10 @@ Rules for the manifest:
 - The hooks validate the manifest with `SHAPE` in `hooks/harness.js`, a small validator with no dependency. A wrong
   manifest blocks with a message that says which key is wrong, and it never silently turns a check off. The file tools
   stay open for `.claude/harness.json` itself, so the fix is always one edit away.
-- The manifest is found by walking up from the session's cwd to the nearest `.claude/harness.json`, stopping at the
-  repo root (`.git`). This uses no git call, so the per-call cost stays at node's startup.
-
-ride-signup's rule that new `<form>`s must be bound to a handler needs a multi-line check. It stays a lint rule in that
-repo, not a manifest regex.
+- The manifest is found by walking up to the nearest `.claude/harness.json`, stopping at the repo root (`.git`). File
+  hooks start from the edited file, so a file is judged by its own repo or worktree, whatever the session's cwd; the git
+  guard starts from the cwd. With no file in the working tree, the committed one is used (`HEAD`, then `origin/HEAD`):
+  deleting the manifest, or a branch cut before it existed, does not switch the guards off.
 
 ## The workflow: `/solertia:task`
 
@@ -220,7 +219,7 @@ with `PONYTAIL_SUBAGENT_MATCHER`.
 ## Guard hooks
 
 Written in node, in the style of the existing hooks: `${CLAUDE_PLUGIN_ROOT}` launcher and `node --test`. Linux and macOS only.
-Each hook first finds the session root and its manifest. With no manifest, it exits 0.
+Each hook first finds the manifest. With none in the working tree or in git, it exits 0.
 
 | Hook | Event | Does | Replaces in ride-signup |
 |---|---|---|---|
@@ -238,8 +237,8 @@ tests cover them too. If a guard cannot read its stdin within 1 s, it lets the c
 hooks do (#443).
 
 Cost: PreToolUse on `Read` and `Bash` starts node on every call in every project. `guard-git.js` checks the command
-text before it looks for a manifest. Measured: about 33 ms per call in a repo without a manifest, so there is no
-cache.
+text before it looks for a manifest. Measured: about 33 ms per call in a repo without a manifest, or
+about 60 ms for the file guard, which asks git for a committed manifest. There is no cache.
 
 ## Acceptance guard: `skills/task/scripts/check-acceptance.js`
 

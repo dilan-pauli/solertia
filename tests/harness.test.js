@@ -99,6 +99,30 @@ test('guard-git blocks pushes to main, force pushes and merges, and lets feature
   assert.equal(run('echo main'), 0);
 });
 
+test('guard-files judges a file by the repo that holds it, from any session directory', (t) => {
+  const main = repo(t, PROTECT);
+  main.git('add', '.');
+  main.git('commit', '-q', '-m', 'init');
+  const wt = path.join(main.dir, '.claude', 'worktrees', 'w');
+  main.git('worktree', 'add', '-q', '-b', 'feat/w', wt);
+  const call = (cwd, file, tool_name = 'Edit') => hook('guard-files.js', { tool_name, cwd, tool_input: { file_path: file } }).status;
+  assert.equal(call(main.dir, path.join(wt, 'pnpm-lock.yaml')), 2, 'main-checkout session editing a worktree file');
+  assert.equal(call(wt, path.join(main.dir, 'pnpm-lock.yaml')), 2, 'worktree session editing a main-checkout file');
+  assert.equal(call(os.tmpdir(), path.join(main.dir, '.env'), 'Read'), 2, 'session outside the repo');
+});
+
+test('a deleted or missing manifest falls back to the committed one', (t) => {
+  const { dir, git } = repo(t, { mainBranch: 'main', ...PROTECT });
+  git('add', '.');
+  git('commit', '-q', '-m', 'init');
+  fs.rmSync(path.join(dir, '.claude', 'harness.json'));
+  assert.equal(hook('guard-git.js', { cwd: dir, tool_input: { command: 'git push origin main' } }).status, 2);
+  assert.equal(hook('guard-files.js', { tool_name: 'Edit', cwd: dir, tool_input: { file_path: path.join(dir, 'pnpm-lock.yaml') } }).status, 2);
+  git('commit', '-q', '-am', 'drop the manifest');
+  assert.equal(hook('guard-git.js', { cwd: dir, tool_input: { command: 'git push origin main' } }).status, 0,
+    'committed removal with no origin: nothing left to fall back to');
+});
+
 test('guard-git checks the whole change and runs onCommit before a commit', (t) => {
   const { dir, git, write } = repo(t, {
     onEdit: { forbidden: [{ pattern: 'console\\.log\\(', files: ['src/**'], fix: 'use the logger' }] },
@@ -115,6 +139,12 @@ test('guard-git checks the whole change and runs onCommit before a commit', (t) 
   write('src/new.js', 'console.log(2);\n');
   assert.equal(commit().status, 2, 'untracked files are scanned too');
   fs.rmSync(path.join(dir, 'src/new.js'));
+  write('src/a.js', 'ok();\n++ x;\nconsole.log(3);\n');
+  assert.equal(commit().status, 2, 'an added line starting with ++ is not a file header');
+  git('config', 'diff.noprefix', 'true');
+  assert.equal(commit().status, 2, 'diff.noprefix does not hide the file');
+  git('config', '--unset', 'diff.noprefix');
+  write('src/a.js', 'ok();\n');
   write('BROKEN', '');
   assert.match(commit().stderr, /Commit blocked: `.*` failed/);
 });
@@ -133,6 +163,8 @@ test('check-edit scans only the new text, honours except and comments, then lint
   assert.equal(edit('src/a.ts', 'let x: any;').status, 2);
   assert.equal(edit('src/a.test.ts', 'let x: any;').status, 0);
   assert.equal(edit('src/b.ts', '// any is banned').status, 0);
+  assert.equal(edit('src/e.ts', '#cache: any = null;').status, 2, 'a private field is code, not a # comment');
+  assert.equal(edit('src/f.ts', '# any here is a comment').status, 0);
   assert.equal(edit('lib/c.ts', 'let x: any;').status, 0);
   assert.match(edit('src/d.ts', 'LINT').stderr, /Lint errors in src\/d\.ts/);
   assert.equal(edit('src/it\'s.ts', 'fine').status, 0, 'a quote in the path reaches the linter intact');
