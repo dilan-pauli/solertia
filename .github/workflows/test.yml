@@ -4,7 +4,6 @@ on:
   push:
     branches: [main]
   pull_request:
-  workflow_call:
 
 permissions:
   contents: read
@@ -26,7 +25,7 @@ jobs:
       - name: Install Python deps for correctness checks
         run: pip install pandas
 
-      - name: Check rule copies
+      - name: Check rule invariants
         run: node scripts/check-rule-copies.js
 
       - name: Check version consistency
