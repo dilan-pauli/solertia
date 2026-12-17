@@ -123,6 +123,7 @@ task ─▶ size it ─▶ go (you) ─▶ [large: spec + failing tests ═▶ y
 | `/solertia:setup` | add the harness to a repo (only when you call it) |
 | `/solertia:retro` | retrospective on a finished task run, proposing harness edits (only when you call it) |
 | `/solertia:review` | quality review of a diff |
+| `/solertia:review-agent-pr` | evidence brief on someone else's or an agent's PR, for you to decide on |
 | `/solertia:audit` | the same review for the whole repo, ranked |
 | `/solertia:debt` | list every `shortcut:` comment as a debt ledger |
 | `/solertia:ponytail [lite\|full\|ultra\|off]` | ponytail mode and its level |
