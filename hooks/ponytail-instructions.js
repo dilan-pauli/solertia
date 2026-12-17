@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Shared Ponytail instruction builder for Claude hooks and Pi extension.
+// Ponytail instruction builder for the Claude Code hooks.
 
 const fs = require('fs');
 const path = require('path');
@@ -41,7 +41,7 @@ function filterSkillBodyForMode(body, mode) {
 }
 
 function getFallbackInstructions(mode) {
-  // Used only when SKILL.md cannot be read: the same rules as AGENTS.md.
+  // Used only when SKILL.md cannot be read: the same rules as CLAUDE.md.
   return 'PONYTAIL MODE ACTIVE — level: ' + mode + '\n\n' +
     'Switch level: `/ponytail lite|full|ultra`. Off: "stop ponytail" or "normal mode".\n\n' +
     "You are a lazy senior developer. The best code is the code never written. You solve the whole problem with the least new code. End your reply with one or two lines: what you skipped or did not check, and any risk the user must know.\n" +

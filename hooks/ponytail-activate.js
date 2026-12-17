@@ -1,6 +1,5 @@
 #!/usr/bin/env node
-// ponytail — Claude Code SessionStart activation hook (also Codex, Copilot,
-// Grok, CodeBuddy and Cursor sessionStart)
+// ponytail — Claude Code SessionStart activation hook
 //
 // Runs on every session start:
 //   1. Writes flag file at $CLAUDE_CONFIG_DIR/.ponytail-active (defaults to ~/.claude; statusline reads this)
@@ -14,12 +13,6 @@ const { getDefaultMode, getClaudeDir, isShellSafe } = require('./ponytail-config
 const { getPonytailInstructions } = require('./ponytail-instructions');
 const {
   clearMode,
-  cursorRuleNotice,
-  cursorRulePath,
-  isCodeBuddy,
-  isCodex,
-  isCopilot,
-  isCursor,
   readMode,
   setMode,
   writeHookOutput,
@@ -33,21 +26,6 @@ function activate(mode) {
   if (mode === 'off') {
     clearMode();
     process.exit(0);
-  }
-
-  // Cursor with the always-on rule in the workspace: the rule already carries the
-  // ruleset and would contradict any other level, so leave the flag alone and
-  // hand the model a one-line notice instead of a second copy (#817).
-  if (isCursor) {
-    const rule = cursorRulePath();
-    if (rule) {
-      try {
-        writeHookOutput('SessionStart', mode, cursorRuleNotice(rule));
-      } catch (e) {
-        // Silent fail — stdout closed/EPIPE at hook exit must not surface as a hook failure
-      }
-      process.exit(0);
-    }
   }
 
   // 1. Write flag file
@@ -71,7 +49,7 @@ function activate(mode) {
   } catch (e) { /* no map */ }
 
   // 3. Detect missing statusline config — nudge Claude to help set it up
-  if (!isCodex && !isCopilot && !isCursor && !isCodeBuddy) try {
+  try {
     const isWindows = process.platform === 'win32';
     let statusCommand = null;
     if (fs.existsSync(settingsPath)) {
@@ -175,8 +153,7 @@ function activate(mode) {
 
 // Compaction re-runs SessionStart inside the same conversation, so it keeps the
 // live level (or stays off after "stop ponytail") instead of resetting to the
-// default. Claude Code and Codex pass the trigger as `source` on stdin; reading
-// it there keeps the hook entry, and the trust Codex gave it, unchanged.
+// default. Claude Code passes the trigger as `source` on stdin.
 let input = '';
 let done = false;
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Live turns and imports share a writer lock. The public claims also coordinate
-// with ponytail-codex-band and ponytail-agy-band, which may evict paused writers.
+// Live turns and imports share a writer lock. The name is upstream ponytail's, so
+// an upstream band writing the same ledger dir still takes the same lock.
 
 const fs = require('fs');
 const path = require('path');

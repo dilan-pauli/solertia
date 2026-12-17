@@ -45,10 +45,8 @@ skill, which ships with ponytail.
 - Reuse the current checkout if it is a linked worktree. Compare the absolute
   paths from `git rev-parse --path-format=absolute --git-dir --git-common-dir`.
   Different paths identify a linked worktree.
-- Otherwise create a worktree from the up-to-date default branch: with your
-  host's worktree tool if it has one, else `git worktree add`. If your host
-  can link a worktree or PR to the chat (Codex desktop: `create_attachment`),
-  do it.
+- Otherwise create a worktree from the up-to-date default branch with the
+  EnterWorktree tool if it is available, else `git worktree add`.
 - Always create a feature branch. Follow the repo's branch naming if it has
   one, else `feat/<ticket-id>-<short-slug>` or `fix/<short-slug>`.
 
@@ -70,13 +68,10 @@ you rejected, each with the reason.
 Each round, start a NEW agent that has not seen this conversation, so it
 reviews with fresh eyes, and wait for its answer:
 
-- Claude Code: the Agent tool, general-purpose, not a fork.
-- Codex: `spawn_agent` with `fork_turns="none"`.
-- Another host with sub agents: its sub agent tool, without the conversation.
-- No sub agents: a new headless run of your agent CLI with the prompt below
-  (for example `claude -p` or `codex exec`). If that is not possible either,
-  review it yourself from the diff only, and say in the report that the
-  review was not independent.
+- The Agent tool, general-purpose, not a fork.
+- If the Agent tool is unavailable: a headless `claude -p` run with the prompt
+  below. If that is not possible either, review it yourself from the diff
+  only, and say in the report that the review was not independent.
 
 Its prompt:
 

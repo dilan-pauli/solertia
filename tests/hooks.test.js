@@ -12,7 +12,6 @@ const root = path.join(__dirname, '..');
 // paths pass, paths carrying shell metacharacters are rejected so they never get
 // embedded in a shell command.
 const { DEFAULT_MODE, getDefaultMode, isShellSafe, writeDefaultMode } = require('../hooks/ponytail-config');
-const { getPonytailInstructions } = require('../hooks/ponytail-instructions');
 assert.equal(isShellSafe('C:\\Users\\x\\.claude\\plugins\\ponytail\\hooks\\ponytail-statusline.ps1'), true);
 assert.equal(isShellSafe('/home/u/.claude/plugins/ponytail/hooks/ponytail-statusline.sh'), true);
 assert.equal(isShellSafe('/tmp/a"&calc.exe&"/x.sh'), false);
@@ -27,70 +26,30 @@ function run(script, env, input = '') {
   });
 }
 
-// Keep the base env clean so the default-dir / native-Claude checks are
-// deterministic; the CLAUDE_CONFIG_DIR and codex/copilot cases set these
-// explicitly where needed. run() spreads process.env, so a PLUGIN_DATA /
-// COPILOT_PLUGIN_DATA leaked from the dev or CI shell would otherwise steer
-// writeHookOutput into the wrong branch and mis-fire the native assertions.
+// Keep the base env clean so the default-dir checks are deterministic; the
+// CLAUDE_CONFIG_DIR cases set it explicitly where needed.
 delete process.env.CLAUDE_CONFIG_DIR;
-delete process.env.PLUGIN_DATA;
-delete process.env.COPILOT_PLUGIN_DATA;
 // A leaked subagent matcher would scope the inject-into-every-subagent assertions.
 delete process.env.PONYTAIL_SUBAGENT_MATCHER;
-delete process.env.QODER_SESSION_ID;
 // A leaked project dir would move the flag into ponytail-modes/ (#662).
 delete process.env.CLAUDE_PROJECT_DIR;
-// Cursor sets these only for hook processes, but a suite launched from a Cursor
-// hook would otherwise steer every case into the Cursor JSON branch (#817).
-delete process.env.CURSOR_VERSION;
-delete process.env.CURSOR_PROJECT_DIR;
-// Same for CodeBuddy (#854), which sets these only for its plugin hook processes.
-delete process.env.CODEBUDDY_PLUGIN_ROOT;
-delete process.env.CODEBUDDY_CONFIG_DIR;
 
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'ponytail-hooks-'));
 // Runs on normal exit and on assertion-throw exit; force makes it idempotent.
 process.on('exit', () => fs.rmSync(temp, { recursive: true, force: true }));
 
 const home = path.join(temp, 'home');
-const pluginData = path.join(temp, 'plugin-data');
 fs.mkdirSync(home, { recursive: true });
 
-// Off-mode SessionStart must clear stale state without emitting model-visible
-// output on any harness.
-for (const { label, env, statePath } of [
-  {
-    label: 'Claude',
-    env: { HOME: home, USERPROFILE: home, PONYTAIL_DEFAULT_MODE: 'off' },
-    statePath: path.join(home, '.claude', '.ponytail-active'),
-  },
-  {
-    label: 'Codex',
-    env: {
-      HOME: home,
-      USERPROFILE: home,
-      PLUGIN_DATA: pluginData,
-      PONYTAIL_DEFAULT_MODE: 'off',
-    },
-    statePath: path.join(pluginData, '.ponytail-active'),
-  },
-  {
-    label: 'Copilot',
-    env: {
-      HOME: home,
-      USERPROFILE: home,
-      COPILOT_PLUGIN_DATA: path.join(temp, 'copilot-off-data'),
-      PONYTAIL_DEFAULT_MODE: 'off',
-    },
-    statePath: path.join(temp, 'copilot-off-data', '.ponytail-active'),
-  },
-]) {
+// Off-mode SessionStart must clear stale state without emitting model-visible output.
+{
+  const statePath = path.join(home, '.claude', '.ponytail-active');
   fs.mkdirSync(path.dirname(statePath), { recursive: true });
   fs.writeFileSync(statePath, 'full');
-  const offResult = run('ponytail-activate.js', env);
+  const offResult = run('ponytail-activate.js', { HOME: home, USERPROFILE: home, PONYTAIL_DEFAULT_MODE: 'off' });
   assert.equal(offResult.status, 0, offResult.stderr);
-  assert.equal(offResult.stdout, '', `${label} SessionStart must stay silent when ponytail is off`);
-  assert.equal(fs.existsSync(statePath), false, `${label} stale mode state must be cleared`);
+  assert.equal(offResult.stdout, '', 'SessionStart must stay silent when ponytail is off');
+  assert.equal(fs.existsSync(statePath), false, 'stale mode state must be cleared');
 }
 
 function collectManifestCommands(file, field) {
@@ -119,18 +78,19 @@ function runShell(command, env, input = '') {
 }
 
 let result;
+let output;
 
 // These run the manifest commands through /bin/sh, which native Windows lacks
 // (#774); skip them there so the rest of this file still runs.
 if (fs.existsSync('/bin/sh')) {
-  // The shared Claude/Codex command must stay guard-free: VS Code runs it in
-  // Windows PowerShell, which cannot parse `||` (see hooks-windows.test.js), so
-  // it only has to run clean with node.
+  // The command must stay guard-free: on Windows it can run in PowerShell,
+  // which cannot parse `||` (see hooks-windows.test.js), so it only has to run
+  // clean with node.
   // WSL2 can hand hooks a backslashed root (\home\user\...); the commands turn it
   // back into a POSIX path, so both shapes must load the script (#646).
   const roots = [root, root.split(path.sep).join('\\')];
 
-  for (const command of collectManifestCommands('hooks/claude-codex-hooks.json', 'command')) {
+  for (const command of collectManifestCommands('hooks/claude-hooks.json', 'command')) {
     for (const pluginRoot of roots) {
       result = runShell(command, { ...process.env, HOME: home, USERPROFILE: home, CLAUDE_PLUGIN_ROOT: pluginRoot });
       assert.equal(result.status, 0, result.stderr);
@@ -138,117 +98,55 @@ if (fs.existsSync('/bin/sh')) {
     }
   }
 
-  // Copilot CLI has a separate bash field, so it can exit 0 without node (#645).
-  // `|| exit 0` also hides a broken hook, so the with-node run must leave stderr empty.
-  for (const command of collectManifestCommands('hooks/copilot-hooks.json', 'bash')) {
-    for (const pluginRoot of roots) {
-      const env = { HOME: home, USERPROFILE: home, PLUGIN_ROOT: pluginRoot, COPILOT_PLUGIN_DATA: path.join(temp, 'copilot-manifest-data') };
-      result = runShell(command, { ...process.env, ...env });
-      assert.equal(result.status, 0, result.stderr);
-      assert.equal(result.stderr, '', command);
-
-      result = runShell(command, { ...env, PATH: '' });
-      assert.equal(result.status, 0, result.stderr);
-    }
-  }
 }
 
+// Prompt parsing for the mode tracker: every prefix form switches, a bare
+// command reports the live level, and only a whole-prompt "normal mode" turns it off.
 // USERPROFILE alongside HOME: os.homedir() reads USERPROFILE on Windows, HOME on POSIX.
-const codexEnv = {
-  HOME: home,
-  USERPROFILE: home,
-  PLUGIN_DATA: pluginData,
-  PONYTAIL_DEFAULT_MODE: 'ultra',
-};
-const codexState = path.join(pluginData, '.ponytail-active');
+const parseHome = path.join(temp, 'parse-home');
+const parseEnv = { HOME: parseHome, USERPROFILE: parseHome, PONYTAIL_DEFAULT_MODE: 'ultra' };
+const parseState = path.join(parseHome, '.claude', '.ponytail-active');
+fs.mkdirSync(parseHome, { recursive: true });
 
-result = run('ponytail-activate.js', codexEnv);
+result = run('ponytail-activate.js', parseEnv);
 assert.equal(result.status, 0, result.stderr);
-assert.equal(fs.readFileSync(codexState, 'utf8'), 'ultra');
-let output = JSON.parse(result.stdout);
-assert.equal(output.systemMessage, undefined, 'Codex must not emit systemMessage — Codex renders it as a yellow warning: line (#605)');
-assert.equal(output.additionalContext, undefined, 'Codex must not emit additionalContext at top level (#573)');
-assert.equal(output.hookSpecificOutput.hookEventName, 'SessionStart');
-assert.match(
-  output.hookSpecificOutput.additionalContext,
-  /PONYTAIL MODE ACTIVE — level: ultra/,
-);
-
-result = run(
-  'ponytail-mode-tracker.js',
-  codexEnv,
-  JSON.stringify({ prompt: '@ponytail lite' }),
-);
-assert.equal(result.status, 0, result.stderr);
-assert.equal(fs.readFileSync(codexState, 'utf8'), 'lite');
-output = JSON.parse(result.stdout);
-assert.equal(output.systemMessage, undefined, 'Codex must not emit systemMessage (#605)');
-assert.match(
-  output.hookSpecificOutput.additionalContext,
-  /level: lite/,
-  'mode still surfaces via the hook context line',
-);
-// The switch carries the new level's ruleset: the SessionStart one is filtered
-// to the start level, and `$ponytail lite` does not load the skill body.
-assert.ok(output.hookSpecificOutput.additionalContext.endsWith(getPonytailInstructions('lite')));
+assert.equal(fs.readFileSync(parseState, 'utf8'), 'ultra');
+assert.match(result.stdout, /PONYTAIL MODE ACTIVE — level: ultra/);
 
 for (const [prompt, mode] of [
+  ['@ponytail lite', 'lite'],
   ['$ponytail full', 'full'],
   ['@ponytail ultra', 'ultra'],
   ['/ponytail:ponytail lite', 'lite'],
 ]) {
-  result = run('ponytail-mode-tracker.js', codexEnv, JSON.stringify({ prompt }));
+  result = run('ponytail-mode-tracker.js', parseEnv, JSON.stringify({ prompt }));
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(fs.readFileSync(codexState, 'utf8'), mode);
-  output = JSON.parse(result.stdout);
-  assert.equal(output.hookSpecificOutput.hookEventName, 'UserPromptSubmit');
-  assert.ok(output.hookSpecificOutput.additionalContext.endsWith(getPonytailInstructions(mode)));
+  assert.equal(fs.readFileSync(parseState, 'utf8'), mode, prompt);
+  assert.equal(result.stdout, 'PONYTAIL MODE CHANGED — level: ' + mode, prompt);
 }
 
-// Querying bare @ponytail should report the active level ('lite') without resetting it to default ('ultra')
-result = run(
-  'ponytail-mode-tracker.js',
-  codexEnv,
-  JSON.stringify({ prompt: '@ponytail' }),
-);
+// Bare @ponytail reports the active level ('lite') without resetting it to the default ('ultra').
+result = run('ponytail-mode-tracker.js', parseEnv, JSON.stringify({ prompt: '@ponytail' }));
 assert.equal(result.status, 0, result.stderr);
-assert.equal(fs.readFileSync(codexState, 'utf8'), 'lite');
-output = JSON.parse(result.stdout);
-assert.equal(output.additionalContext, undefined, 'Codex must not emit additionalContext at top level (#573)');
-assert.equal(output.hookSpecificOutput.hookEventName, 'UserPromptSubmit');
-assert.match(
-  output.hookSpecificOutput.additionalContext,
-  /PONYTAIL MODE ACTIVE — level: lite/,
-);
+assert.equal(fs.readFileSync(parseState, 'utf8'), 'lite');
+assert.equal(result.stdout, 'PONYTAIL MODE ACTIVE — level: lite');
 
-result = run(
-  'ponytail-mode-tracker.js',
-  codexEnv,
-  JSON.stringify({ prompt: 'normal mode' }),
-);
+result = run('ponytail-mode-tracker.js', parseEnv, JSON.stringify({ prompt: 'normal mode' }));
 assert.equal(result.status, 0, result.stderr);
-assert.equal(fs.existsSync(codexState), false);
-output = JSON.parse(result.stdout);
-assert.equal(output.systemMessage, undefined, 'Codex must not emit systemMessage (#605)');
-assert.match(
-  output.hookSpecificOutput.additionalContext,
-  /PONYTAIL MODE OFF/,
-  'deactivation still surfaces via the hook context line',
-);
+assert.equal(fs.existsSync(parseState), false);
+assert.equal(result.stdout, 'PONYTAIL MODE OFF');
 
 // A request that merely mentions "normal mode" must not deactivate ponytail.
-result = run('ponytail-mode-tracker.js', codexEnv, JSON.stringify({ prompt: '@ponytail lite' }));
+result = run('ponytail-mode-tracker.js', parseEnv, JSON.stringify({ prompt: '@ponytail lite' }));
 assert.equal(result.status, 0, result.stderr);
-assert.equal(fs.readFileSync(codexState, 'utf8'), 'lite');
-
 result = run(
   'ponytail-mode-tracker.js',
-  codexEnv,
+  parseEnv,
   JSON.stringify({ prompt: 'add a normal mode toggle next to dark mode' }),
 );
 assert.equal(result.status, 0, result.stderr);
 assert.equal(
-  fs.readFileSync(codexState, 'utf8'),
+  fs.readFileSync(parseState, 'utf8'),
   'lite',
   'incidental "normal mode" in a request must not turn ponytail off',
 );
@@ -258,7 +156,6 @@ const claudeEnv = {
   USERPROFILE: home,
   PONYTAIL_DEFAULT_MODE: 'full',
 };
-delete claudeEnv.PLUGIN_DATA;
 
 result = run('ponytail-activate.js', claudeEnv);
 assert.equal(result.status, 0, result.stderr);
@@ -386,75 +283,6 @@ for (const command of ['bash "' + copyPath + '"', 'bash ~/.claude/ponytail-statu
   assert.ok(!run('ponytail-activate.js', staleEnv).stdout.includes('STATUSLINE'), 'no nudge for a working statusLine: ' + command);
 }
 
-const copilotData = path.join(temp, 'copilot-data');
-const codexData = path.join(temp, 'codex-data-shadow');
-result = run('ponytail-activate.js', {
-  HOME: home,
-  USERPROFILE: home,
-  COPILOT_PLUGIN_DATA: copilotData,
-  PLUGIN_DATA: codexData,
-  PONYTAIL_DEFAULT_MODE: 'full',
-});
-assert.equal(result.status, 0, result.stderr);
-assert.equal(fs.readFileSync(path.join(copilotData, '.ponytail-active'), 'utf8'), 'full');
-assert.equal(
-  fs.existsSync(path.join(codexData, '.ponytail-active')),
-  false,
-  'copilot hooks must not write mode state to codex PLUGIN_DATA',
-);
-output = JSON.parse(result.stdout);
-assert.match(output.additionalContext, /PONYTAIL MODE ACTIVE — level: full/);
-
-// VS Code Copilot never sets COPILOT_PLUGIN_DATA — it only injects
-// CLAUDE_PLUGIN_ROOT pointed at an agent-plugins/.../.vscode install path
-// (#528). Without a fallback, isCopilot was false, so ponytail assumed
-// native Claude Code and emitted the statusline nudge — noise, since VS
-// Code Copilot doesn't read Claude's statusLine setting.
-const vscodeHome = path.join(temp, 'vscode-copilot-home');
-const vscodePluginRoot = path.join(
-  vscodeHome, '.vscode', 'agent-plugins', 'github.com', 'DietrichGebert', 'ponytail', 'hooks',
-);
-fs.mkdirSync(vscodeHome, { recursive: true });
-result = run('ponytail-activate.js', {
-  HOME: vscodeHome,
-  USERPROFILE: vscodeHome,
-  CLAUDE_PLUGIN_ROOT: vscodePluginRoot,
-  PONYTAIL_DEFAULT_MODE: 'full',
-});
-assert.equal(result.status, 0, result.stderr);
-assert.ok(
-  !result.stdout.includes('STATUSLINE SETUP NEEDED'),
-  'VS Code Copilot (detected via CLAUDE_PLUGIN_ROOT) must not get the Claude-only statusline nudge',
-);
-// isCopilot must still resolve a state dir even though COPILOT_PLUGIN_DATA
-// is unset under VS Code — falling back to ~/.claude, not crashing on an
-// undefined path.
-assert.equal(
-  fs.readFileSync(path.join(vscodeHome, '.claude', '.ponytail-active'), 'utf8'),
-  'full',
-  'VS Code Copilot must persist mode state under getClaudeDir(), not a path built from the unset COPILOT_PLUGIN_DATA',
-);
-
-result = run(
-  'ponytail-mode-tracker.js',
-  {
-    HOME: home,
-    USERPROFILE: home,
-    COPILOT_PLUGIN_DATA: copilotData,
-    PLUGIN_DATA: codexData,
-  },
-  JSON.stringify({ prompt: '/ponytail ultra' }),
-);
-assert.equal(result.status, 0, result.stderr);
-assert.equal(fs.readFileSync(path.join(copilotData, '.ponytail-active'), 'utf8'), 'ultra');
-assert.equal(
-  fs.existsSync(path.join(codexData, '.ponytail-active')),
-  false,
-  'copilot mode tracker must keep codex PLUGIN_DATA untouched',
-);
-output = JSON.parse(result.stdout);
-assert.deepEqual(output, {});
-
 // SubagentStart hook: when ponytail mode is active it injects the ruleset into
 // each subagent (issue #252). Native Claude must get the hookSpecificOutput JSON
 // form, not raw stdout, or the context is dropped.
@@ -478,19 +306,6 @@ fs.unlinkSync(subFlag);
 result = run('ponytail-subagent.js', subEnv);
 assert.equal(result.status, 0, result.stderr);
 assert.equal(result.stdout, '', 'SubagentStart must stay silent when ponytail is off');
-
-// Codex shares claude-codex-hooks.json, so SubagentStart is reachable under Codex
-// too — assert the codex branch emits hookSpecificOutput and no systemMessage (#605).
-const subCodex = path.join(temp, 'sub-codex');
-fs.mkdirSync(subCodex, { recursive: true });
-fs.writeFileSync(path.join(subCodex, '.ponytail-active'), 'full');
-result = run('ponytail-subagent.js', { HOME: subHome, USERPROFILE: subHome, PLUGIN_DATA: subCodex });
-assert.equal(result.status, 0, result.stderr);
-output = JSON.parse(result.stdout);
-assert.equal(output.systemMessage, undefined, 'Codex must not emit systemMessage (#605)');
-assert.equal(output.additionalContext, undefined, 'Codex must not emit additionalContext at top level (#573)');
-assert.equal(output.hookSpecificOutput.hookEventName, 'SubagentStart');
-assert.match(output.hookSpecificOutput.additionalContext, /PONYTAIL MODE ACTIVE — level: full/);
 
 // SubagentStart scoping (issue #506): PONYTAIL_SUBAGENT_MATCHER limits the
 // injection to agent types whose name matches the regex. Unset keeps the
@@ -570,174 +385,6 @@ result = run('ponytail-subagent.js', scopeEnv, '');
 assert.equal(result.status, 0, result.stderr);
 output = JSON.parse(result.stdout);
 assert.match(output.hookSpecificOutput.additionalContext, /PONYTAIL MODE ACTIVE — level: full/);
-
-// Qoder: no SessionStart event, so UserPromptSubmit does double duty —
-// it activates the default mode on first prompt (writes flag), then injects
-// the ruleset via additionalContext on every prompt. Output is
-// hookSpecificOutput JSON (same shape as Codex minus systemMessage).
-const qoderHome = path.join(temp, 'qoder-home');
-const qoderState = path.join(qoderHome, '.qoder', '.ponytail-active');
-fs.mkdirSync(qoderHome, { recursive: true });
-
-const qoderEnv = {
-  HOME: qoderHome,
-  USERPROFILE: qoderHome,
-  QODER_SESSION_ID: 'test-session-123',
-  PONYTAIL_DEFAULT_MODE: 'full',
-};
-
-// First prompt: no flag file yet → mode-tracker initializes from default,
-// writes flag, and injects the ruleset.
-result = run(
-  'ponytail-mode-tracker.js',
-  qoderEnv,
-  JSON.stringify({ prompt: 'write a function' }),
-);
-assert.equal(result.status, 0, result.stderr);
-assert.equal(fs.readFileSync(qoderState, 'utf8'), 'full');
-output = JSON.parse(result.stdout);
-assert.equal(output.hookSpecificOutput.hookEventName, 'UserPromptSubmit');
-assert.match(
-  output.hookSpecificOutput.additionalContext,
-  /PONYTAIL MODE ACTIVE — level: full/,
-);
-
-// Qoder's QODER_CONFIG_DIR relocates its user state. Mode switches and
-// subagent injection must use that location instead of creating ~/.qoder.
-const qoderCustomDir = path.join(temp, 'qoder-custom-config');
-const qoderCustomEnv = { ...qoderEnv, QODER_CONFIG_DIR: qoderCustomDir };
-const qoderCustomState = path.join(qoderCustomDir, '.ponytail-active');
-result = run('ponytail-mode-tracker.js', qoderCustomEnv, JSON.stringify({ prompt: '/ponytail ultra' }));
-assert.equal(result.status, 0, result.stderr);
-assert.equal(fs.readFileSync(qoderCustomState, 'utf8'), 'ultra');
-assert.equal(fs.readFileSync(qoderState, 'utf8'), 'full', 'custom Qoder mode must not change ~/.qoder');
-result = run('ponytail-subagent.js', qoderCustomEnv);
-assert.equal(result.status, 0, result.stderr);
-assert.match(JSON.parse(result.stdout).hookSpecificOutput.additionalContext, /PONYTAIL MODE ACTIVE — level: ultra/);
-
-// Bare `/ponytail` on Qoder is report-only: there's no SessionStart, so the
-// double-duty block below emits the full ruleset as the report. A second
-// confirmation here would push two JSON objects to stdout. The point is that
-// the user still gets the ruleset back as one object.
-result = run(
-  'ponytail-mode-tracker.js',
-  qoderEnv,
-  JSON.stringify({ prompt: '/ponytail' }),
-);
-assert.equal(result.status, 0, result.stderr);
-output = JSON.parse(result.stdout);
-assert.equal(output.hookSpecificOutput.hookEventName, 'UserPromptSubmit');
-assert.match(
-  output.hookSpecificOutput.additionalContext,
-  /PONYTAIL MODE ACTIVE — level: full/,
-);
-
-// /ponytail ultra: mode tracker updates flag and injects ultra ruleset.
-result = run(
-  'ponytail-mode-tracker.js',
-  qoderEnv,
-  JSON.stringify({ prompt: '/ponytail ultra' }),
-);
-assert.equal(result.status, 0, result.stderr);
-assert.equal(fs.readFileSync(qoderState, 'utf8'), 'ultra');
-output = JSON.parse(result.stdout);
-assert.match(
-  output.hookSpecificOutput.additionalContext,
-  /PONYTAIL MODE CHANGED — level: ultra/,
-);
-
-// `/ponytail default lite` on Qoder: the turn still gets the live ruleset, with
-// the confirmation folded into the same JSON, and the live level stays ultra.
-const qoderDefaultEnv = { ...qoderEnv, XDG_CONFIG_HOME: path.join(qoderHome, '.config') };
-result = run('ponytail-mode-tracker.js', qoderDefaultEnv, JSON.stringify({ prompt: '/ponytail default lite' }));
-assert.equal(result.status, 0, result.stderr);
-assert.equal(fs.readFileSync(qoderState, 'utf8'), 'ultra');
-output = JSON.parse(result.stdout);
-assert.match(output.hookSpecificOutput.additionalContext, /^PONYTAIL DEFAULT SET — new sessions start in lite\./);
-assert.match(output.hookSpecificOutput.additionalContext, /PONYTAIL MODE ACTIVE — level: ultra/);
-
-// "stop ponytail": deactivates and persists off so a later prompt does
-// not mistake the missing flag for first-run initialization.
-result = run(
-  'ponytail-mode-tracker.js',
-  qoderEnv,
-  JSON.stringify({ prompt: 'stop ponytail' }),
-);
-assert.equal(result.status, 0, result.stderr);
-assert.equal(fs.readFileSync(qoderState, 'utf8'), 'off');
-output = JSON.parse(result.stdout);
-assert.equal(output.hookSpecificOutput.additionalContext, 'PONYTAIL MODE OFF');
-
-result = run(
-  'ponytail-mode-tracker.js',
-  qoderEnv,
-  JSON.stringify({ prompt: 'write another function' }),
-);
-assert.equal(result.status, 0, result.stderr);
-assert.equal(result.stdout, '', 'Qoder must stay off on later prompts');
-assert.equal(fs.readFileSync(qoderState, 'utf8'), 'off');
-
-// While off, `/ponytail default` only confirms; it must not switch ponytail on.
-result = run('ponytail-mode-tracker.js', qoderDefaultEnv, JSON.stringify({ prompt: '/ponytail default full' }));
-assert.equal(result.status, 0, result.stderr);
-assert.equal(JSON.parse(result.stdout).hookSpecificOutput.additionalContext, 'PONYTAIL DEFAULT SET — new sessions start in full.');
-assert.equal(fs.readFileSync(qoderState, 'utf8'), 'off');
-
-// Subagent injection via PreToolUse (task|Task matcher): when ponytail is
-// active, the subagent hook injects the ruleset. Qoder shares the same
-// ponytail-subagent.js script; the isQoder branch outputs hookSpecificOutput
-// JSON instead of raw stdout.
-fs.writeFileSync(qoderState, 'full');
-result = run('ponytail-subagent.js', qoderEnv);
-assert.equal(result.status, 0, result.stderr);
-output = JSON.parse(result.stdout);
-assert.equal(output.hookSpecificOutput.hookEventName, 'SubagentStart');
-assert.match(
-  output.hookSpecificOutput.additionalContext,
-  /PONYTAIL MODE ACTIVE — level: full/,
-);
-
-// CodeBuddy (#854): installs the Claude-format plugin as-is and runs its hooks
-// with CODEBUDDY_PLUGIN_ROOT set. The mode flag must live in ~/.codebuddy, not
-// ~/.claude, so a CodeBuddy session can't flip a Claude Code session's mode,
-// and output is hookSpecificOutput JSON with no Claude statusline nudge.
-const codebuddyHome = path.join(temp, 'codebuddy-home');
-const codebuddyState = path.join(codebuddyHome, '.codebuddy', '.ponytail-active');
-fs.mkdirSync(codebuddyHome, { recursive: true });
-const codebuddyEnv = {
-  HOME: codebuddyHome,
-  USERPROFILE: codebuddyHome,
-  CODEBUDDY_PLUGIN_ROOT: root,
-  CLAUDE_PLUGIN_ROOT: root,
-  PONYTAIL_DEFAULT_MODE: 'lite',
-};
-
-result = run('ponytail-activate.js', codebuddyEnv);
-assert.equal(result.status, 0, result.stderr);
-assert.equal(fs.readFileSync(codebuddyState, 'utf8'), 'lite');
-assert.equal(fs.existsSync(path.join(codebuddyHome, '.claude', '.ponytail-active')), false,
-  'CodeBuddy must not write the Claude Code mode flag');
-output = JSON.parse(result.stdout);
-assert.equal(output.hookSpecificOutput.hookEventName, 'SessionStart');
-assert.match(output.hookSpecificOutput.additionalContext, /PONYTAIL MODE ACTIVE — level: lite/);
-assert.doesNotMatch(output.hookSpecificOutput.additionalContext, /STATUSLINE SETUP NEEDED/);
-
-// Plugin skills are namespaced in CodeBuddy, so the switch arrives as /ponytail:ponytail.
-result = run(
-  'ponytail-mode-tracker.js',
-  codebuddyEnv,
-  JSON.stringify({ prompt: '/ponytail:ponytail ultra' }),
-);
-assert.equal(result.status, 0, result.stderr);
-assert.equal(fs.readFileSync(codebuddyState, 'utf8'), 'ultra');
-output = JSON.parse(result.stdout);
-assert.equal(output.hookSpecificOutput.additionalContext, 'PONYTAIL MODE CHANGED — level: ultra');
-
-// CODEBUDDY_CONFIG_DIR moves CodeBuddy's home, and the flag moves with it.
-const codebuddyConfigDir = path.join(temp, 'codebuddy-config');
-result = run('ponytail-activate.js', { ...codebuddyEnv, CODEBUDDY_CONFIG_DIR: codebuddyConfigDir });
-assert.equal(result.status, 0, result.stderr);
-assert.equal(fs.readFileSync(path.join(codebuddyConfigDir, '.ponytail-active'), 'utf8'), 'lite');
 
 // writeDefaultMode must merge into existing config, not overwrite it (#490).
 const mergeHome = path.join(temp, 'merge-home');
@@ -820,10 +467,6 @@ assert.match(result.stdout, /PONYTAIL BAND ON/);
 assert.equal(fs.existsSync(bandFlag), false, 'a second /ponytail band must show it again');
 band('on');
 assert.equal(fs.existsSync(bandFlag), false, '/ponytail band on must keep a shown band shown');
-// Codex has no band, so there the word stays an unknown argument.
-result = run('ponytail-mode-tracker.js', { ...defEnv, PLUGIN_DATA: path.join(defHome, 'codex') }, JSON.stringify({ prompt: '/ponytail band' }));
-assert.equal(result.stdout, '');
-assert.equal(fs.existsSync(bandFlag), false, 'Codex must not write the band flag');
 // `/ponytail band import` starts the import in the background and leaves the band and level alone.
 result = band('import');
 assert.equal(result.status, 0, result.stderr);
@@ -865,7 +508,7 @@ try {
 // timer never adds its full 1000ms to a prompt that does reach EOF.
 {
   const t0 = Date.now();
-  const r = run('ponytail-mode-tracker.js', codexEnv, JSON.stringify({ prompt: 'hi' }));
+  const r = run('ponytail-mode-tracker.js', claudeEnv, JSON.stringify({ prompt: 'hi' }));
   assert.equal(r.status, 0, r.stderr);
   const elapsed = Date.now() - t0;
   assert.ok(elapsed < 800, `normal path took ${elapsed}ms; ref'd fallback timer is delaying EOF exits`);

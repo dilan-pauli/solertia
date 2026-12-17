@@ -21,12 +21,7 @@ const path = require('path');
 const { spawn, execFileSync, execSync } = require('child_process');
 
 const root = path.join(__dirname, '..');
-const HOOKS_JSON = 'hooks/claude-codex-hooks.json';
-const COPILOT_HOOKS_JSON = 'hooks/copilot-hooks.json';
-const HOST_PLUGIN_MANIFESTS = [
-  '.claude-plugin/plugin.json',
-  '.codex-plugin/plugin.json',
-];
+const HOOKS_JSON = 'hooks/claude-hooks.json';
 // PowerShell 5.1 rejects these POSIX shell guards when a host runs `command`.
 const POSIX_GUARD_SYNTAX = /\bcommand\s+-v\b|&&|\|\||>\/dev\/null|2>&1/;
 // Pull the hooks/<script> a command launches, so we can check it exists.
@@ -84,18 +79,10 @@ function commandHooks() {
     .flatMap((entry) => entry.hooks);
 }
 
-function copilotCommands() {
-  const config = JSON.parse(fs.readFileSync(path.join(root, COPILOT_HOOKS_JSON), 'utf8'));
-  return Object.values(config.hooks)
-    .flat()
-    .flatMap((entry) => [entry.bash, entry.powershell]);
-}
-
 // commandWindows is not part of the supported hooks schema on the Claude.ai
 // plugin marketplace validator (#593). Since the shared `command` field
-// already runs cross-platform (plain Node, no shell-specific
-// syntax, and VS Code Copilot ignores commandWindows and runs `command`
-// through PowerShell on Windows anyway), it is omitted.
+// already runs cross-platform (plain Node, no shell-specific syntax), it is
+// omitted.
 test('hooks.json omits commandWindows for marketplace validation (#593)', () => {
   for (const hook of commandHooks()) {
     assert.equal(hook.commandWindows, undefined, `hook must not use commandWindows (not supported by marketplace validator): ${hook.command}`);
@@ -113,10 +100,8 @@ test('shared hook commands avoid POSIX-only guard syntax', () => {
 });
 
 // Issue #527 / #569: the shared `command` field must be shell-agnostic. `exec`
-// is a bash/zsh builtin with no PowerShell equivalent, but some hosts run
-// `command` through PowerShell on Windows regardless of the commandWindows
-// field — VS Code Copilot always does (it never reads commandWindows), and
-// native Claude Code launched from Git Bash was seen doing the same. `exec
+// is a bash/zsh builtin with no PowerShell equivalent, and Claude Code
+// launched from Git Bash was seen running `command` through PowerShell. `exec
 // node ...` then dies on its first token with CommandNotFoundException, so
 // every hook fails on Windows. Plain `node ...` runs natively in both bash and
 // PowerShell. The wrapper-process pileup that #461 originally used `exec` to
@@ -171,16 +156,10 @@ for (const script of ['ponytail-mode-tracker.js', 'ponytail-activate.js']) {
   });
 }
 
-test('Claude and Codex manifests point at the shared host-specific hook config', () => {
-  // Claude Code also loads the band's hooks module, from a file of its own the other hosts never read.
-  const expected = {
-    '.claude-plugin/plugin.json': [`./${HOOKS_JSON}`, './hooks/claude-band.json'],
-    '.codex-plugin/plugin.json': `./${HOOKS_JSON}`,
-  };
-  for (const rel of HOST_PLUGIN_MANIFESTS) {
-    const manifest = JSON.parse(fs.readFileSync(path.join(root, rel), 'utf8'));
-    assert.deepEqual(manifest.hooks, expected[rel], `${rel} must not rely on root hooks auto-discovery`);
-  }
+test('the Claude manifest points at the hook config and the band module', () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, '.claude-plugin', 'plugin.json'), 'utf8'));
+  assert.deepEqual(manifest.hooks, [`./${HOOKS_JSON}`, './hooks/claude-band.json'],
+    'the manifest must not rely on root hooks auto-discovery');
 });
 
 // #824: lifecycle hook commands must not interpolate the plugin-root
@@ -188,17 +167,9 @@ test('Claude and Codex manifests point at the shared host-specific hook config',
 // the shell parses the command lets a hostile install path break out of the
 // quoting. Commands must instead have the invoked script read the root from
 // its own process.env.
-test('claude-codex-hooks.json commands contain no plugin-root placeholder', () => {
+test('claude-hooks.json commands contain no plugin-root placeholder', () => {
   const commands = commandHooks().map((h) => h.command).filter(Boolean);
   assert.ok(commands.length > 0, 'expected at least one shared command entry');
-  for (const cmd of commands) {
-    assert.doesNotMatch(cmd, PLUGIN_ROOT_PLACEHOLDER, `command interpolates the plugin root into shell text: ${cmd}`);
-  }
-});
-
-test('copilot-hooks.json commands contain no plugin-root placeholder', () => {
-  const commands = copilotCommands().filter(Boolean);
-  assert.ok(commands.length > 0, 'expected at least one copilot command entry');
   for (const cmd of commands) {
     assert.doesNotMatch(cmd, PLUGIN_ROOT_PLACEHOLDER, `command interpolates the plugin root into shell text: ${cmd}`);
   }
@@ -211,13 +182,12 @@ test('configured launchers deliver the event to the expected hook (#1452)', () =
   const plugin = fs.mkdtempSync(path.join(os.tmpdir(), 'ponytail hook '));
   const scripts = path.join(plugin, 'hooks');
   const shared = JSON.parse(fs.readFileSync(path.join(root, HOOKS_JSON), 'utf8')).hooks;
-  const copilot = JSON.parse(fs.readFileSync(path.join(root, COPILOT_HOOKS_JSON), 'utf8')).hooks;
   const windows = process.platform === 'win32';
-  const env = { ...process.env, CLAUDE_PLUGIN_ROOT: plugin, PLUGIN_ROOT: plugin };
+  const env = { ...process.env, CLAUDE_PLUGIN_ROOT: plugin };
   const events = [
-    ['SessionStart', 'ponytail-activate.js', copilot.sessionStart[0]],
+    ['SessionStart', 'ponytail-activate.js'],
     ['SubagentStart', 'ponytail-subagent.js'],
-    ['UserPromptSubmit', 'ponytail-mode-tracker.js', copilot.userPromptSubmitted[0]],
+    ['UserPromptSubmit', 'ponytail-mode-tracker.js'],
   ];
   try {
     fs.mkdirSync(scripts);
@@ -227,23 +197,18 @@ test('configured launchers deliver the event to the expected hook (#1452)', () =
         "console.log(require('path').basename(__filename), input.hook_event_name);",
       ].join('\n'));
     }
-    for (const [event, file, copilotHook] of events) {
+    for (const [event, file] of events) {
       const expected = file + ' ' + event;
       const options = { env, input: JSON.stringify({ hook_event_name: event }), encoding: 'utf8', timeout: 15000 };
       const command = shared[event][0].hooks[0].command;
       // Node's default shell on Windows is cmd.exe. It can exit 0 for a no-op.
       assert.equal(execSync(command, options).trim(), expected, command);
-      if (!windows) {
-        if (copilotHook) assert.equal(execSync(copilotHook.bash, options).trim(), expected, copilotHook.bash);
-        continue;
-      }
+      if (!windows) continue;
       const psArgs = ['-NoProfile', '-NonInteractive', '-Command'];
-      for (const psCommand of copilotHook ? [command, copilotHook.powershell] : [command]) {
-        assert.equal(execFileSync('powershell.exe', [...psArgs, psCommand], options).trim(), expected, psCommand);
-        const nested = '[Console]::In.ReadToEnd() | powershell.exe -NoProfile -Command $env:PONYTAIL_TEST_COMMAND; exit $LASTEXITCODE';
-        const nestedOptions = { ...options, env: { ...env, PONYTAIL_TEST_COMMAND: psCommand } };
-        assert.equal(execFileSync('powershell.exe', [...psArgs, nested], nestedOptions).trim(), expected, psCommand);
-      }
+      assert.equal(execFileSync('powershell.exe', [...psArgs, command], options).trim(), expected, command);
+      const nested = '[Console]::In.ReadToEnd() | powershell.exe -NoProfile -Command $env:PONYTAIL_TEST_COMMAND; exit $LASTEXITCODE';
+      const nestedOptions = { ...options, env: { ...env, PONYTAIL_TEST_COMMAND: command } };
+      assert.equal(execFileSync('powershell.exe', [...psArgs, nested], nestedOptions).trim(), expected, command);
     }
   } finally {
     fs.rmSync(plugin, { recursive: true, force: true });
@@ -261,7 +226,7 @@ test('configured launchers deliver the event to the expected hook (#1452)', () =
 // substitute, so the hostile value never reaches shell text at all.
 test('a hostile plugin root cannot inject shell commands via host-side textual substitution (#824)', () => {
   const isWindows = process.platform === 'win32';
-  const commands = [...commandHooks().map((h) => h.command), ...copilotCommands()].filter(Boolean);
+  const commands = commandHooks().map((h) => h.command).filter(Boolean);
   assert.ok(commands.length > 0, 'expected at least one command to check');
 
   const marker = path.join(os.tmpdir(), `ponytail-824-marker-${process.pid}`);

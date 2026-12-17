@@ -39,8 +39,6 @@ for (const scenario of ['blocked', 'failed', 'oversized', 'successful', 'disable
         ...process.env,
         CLAUDE_CONFIG_DIR: path.join(temp, 'claude'),
         CLAUDE_PROJECT_DIR: '',
-        PLUGIN_DATA: path.join(temp, 'state'),
-        COPILOT_PLUGIN_DATA: '',
         XDG_CONFIG_HOME: path.join(temp, 'config'),
         PONYTAIL_DEFAULT_MODE: 'full',
         PONYTAIL_MAP: scenario === 'disabled' ? '0' : '1',
@@ -49,14 +47,13 @@ for (const scenario of ['blocked', 'failed', 'oversized', 'successful', 'disable
     assert.equal(result.error, undefined, 'optional mapping must finish before the hook timeout');
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.stderr, '');
-    const output = JSON.parse(result.stdout).hookSpecificOutput;
-    assert.equal(output.hookEventName, 'SessionStart');
-    assert.match(output.additionalContext, /PONYTAIL MODE ACTIVE — level: full/);
-    assert.match(output.additionalContext, /Never cut:/);
+    const output = result.stdout;
+    assert.match(output, /PONYTAIL MODE ACTIVE — level: full/);
+    assert.match(output, /Never cut:/);
     if (scenario === 'successful') {
-      assert.match(output.additionalContext, /Codebase map[^]*lib\/: usefulHelper/);
+      assert.match(output, /Codebase map[^]*lib\/: usefulHelper/);
     } else {
-      assert.doesNotMatch(output.additionalContext, /Codebase map|unexpected map|x{1000}/);
+      assert.doesNotMatch(output, /Codebase map|unexpected map|x{1000}/);
     }
     assert.equal(fs.existsSync(path.join(workspace, 'map-ran')), false);
   });

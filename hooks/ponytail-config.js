@@ -115,10 +115,6 @@ function getClaudeDir() {
   return process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
 }
 
-function getQoderDir() {
-  return process.env.QODER_CONFIG_DIR || path.join(os.homedir(), '.qoder');
-}
-
 function getDefaultMode() {
   // 1. Environment variable (highest priority)
   // ponytail: a default must be a runtime level (off/lite/full/ultra); review is
@@ -144,23 +140,6 @@ function getDefaultMode() {
 
   // 3. Default
   return DEFAULT_MODE;
-}
-
-// Silence the pi "Ponytail loaded" startup toast while keeping ponytail active.
-// PONYTAIL_QUIET_STARTUP=1 (or any truthy value; 0/false/empty mean "show it")
-// takes precedence, else config.quietStartup === true. Mirrors getHideStatus.
-function getQuietStartup() {
-  const env = process.env.PONYTAIL_QUIET_STARTUP;
-  if (env !== undefined) {
-    const v = env.trim().toLowerCase();
-    return v !== '' && v !== '0' && v !== 'false' && v !== 'no';
-  }
-  try {
-    const config = JSON.parse(fs.readFileSync(getConfigPath(), 'utf8').replace(/^\uFEFF/, ''));
-    return config.quietStartup === true;
-  } catch (_) {
-    return false;
-  }
 }
 
 // Hide the status-bar indicator while keeping ponytail active (#324).
@@ -294,9 +273,7 @@ module.exports = {
   getConfigDir,
   getConfigPath,
   getClaudeDir,
-  getQoderDir,
   getHideStatus,
-  getQuietStartup,
   isShellSafe,
   normalizeMode,
   normalizeConfigMode,
