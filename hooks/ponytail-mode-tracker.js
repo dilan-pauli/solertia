@@ -27,7 +27,7 @@ function finish() {
     // Match /ponytail commands
     let modeSwitched = false;
     let deactivated = false;
-    if (/^[/@$]ponytail/.test(prompt)) {
+    if (/^[/@$](solertia:)?ponytail/.test(prompt)) {
       const parts = prompt.split(/\s+/);
       const cmd = parts[0].replace(/^[@$]/, '/');
       const arg = parts[1] || '';
@@ -35,10 +35,10 @@ function finish() {
       let mode = null;
       let isReportOnly = false;
 
-      // /ponytail-review is a one-shot skill, not a session level (#736).
+      // /solertia:review is a one-shot skill, not a session level (#736).
       // Matching it here used to setMode('review'), which latched
       // INDEPENDENT_MODES for the rest of the session.
-      if (cmd === '/ponytail' || cmd === '/ponytail:ponytail') {
+      if (cmd === '/ponytail' || cmd === '/solertia:ponytail') {
         // `/ponytail default <mode>` persists the default to config (survives
         // restarts). Plain switches stay session-scoped ("sticks until session
         // end"), so this is the only path that writes config. review is not a

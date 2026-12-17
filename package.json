@@ -1,12 +1,12 @@
 {
-  "name": "@dietrichgebert/ponytail",
-  "version": "5.4.0",
+  "name": "solertia",
+  "version": "6.0.0",
   "private": true,
-  "description": "Lazy senior dev mode for Claude Code. The best code is the code you never wrote.",
+  "description": "A task-to-PR harness for Claude Code, with the ponytail lazy-senior ruleset.",
   "license": "MIT",
   "author": {
-    "name": "Dietrich Gebert",
-    "url": "https://github.com/DietrichGebert"
+    "name": "Dilan Pauli",
+    "url": "https://github.com/dilan-pauli"
   },
   "scripts": {
     "test": "node --test tests/*.test.js"

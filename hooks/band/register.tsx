@@ -501,14 +501,14 @@ export const register: Register = (on, options) => {
 
     const setLevel = async (level: string) => {
       await update($, band, x => ({ ...x, level }))
-      await run($, 'ponytail:ponytail', level)
+      await run($, 'solertia:ponytail', level)
     }
     const toggle = async () => {
       await update($, band, x => ({ ...x, details: !x.details }))
       await $.store.set('details', !b.details)
     }
-    const review = () => run($, 'ponytail:ponytail-review')
-    const audit = () => run($, 'ponytail:ponytail-audit')
+    const review = () => run($, 'solertia:review')
+    const audit = () => run($, 'solertia:audit')
     const board = () => openBoard($).catch(() => $.ui.toast('ponytail band: could not open the board'))
     const copy = async () => {
       const done = await $.ui.copy({ text: markdown(snapshot(await load($), startedAt)), surface: e.surface })

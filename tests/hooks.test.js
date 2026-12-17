@@ -117,7 +117,7 @@ for (const [prompt, mode] of [
   ['@ponytail lite', 'lite'],
   ['$ponytail full', 'full'],
   ['@ponytail ultra', 'ultra'],
-  ['/ponytail:ponytail lite', 'lite'],
+  ['/solertia:ponytail lite', 'lite'],
 ]) {
   result = run('ponytail-mode-tracker.js', parseEnv, JSON.stringify({ prompt }));
   assert.equal(result.status, 0, result.stderr);
@@ -567,13 +567,13 @@ assert.equal(
 result = run(
   'ponytail-mode-tracker.js',
   latchEnv,
-  JSON.stringify({ prompt: '/ponytail:ponytail-review src/app.js' }),
+  JSON.stringify({ prompt: '/solertia:review src/app.js' }),
 );
 assert.equal(result.status, 0, result.stderr);
 assert.equal(
   fs.readFileSync(latchFlag, 'utf8'),
   'full',
-  'namespaced /ponytail:ponytail-review must not latch review either (#736)',
+  'namespaced /solertia:review must not latch review either (#736)',
 );
 
 fs.unlinkSync(latchFlag);

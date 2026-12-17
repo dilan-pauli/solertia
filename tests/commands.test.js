@@ -8,11 +8,11 @@ const path = require('path');
 
 const root = path.join(__dirname, '..');
 
-// /ponytail-debt documents one grep for the whole tree. It missed C-style
+// /solertia:debt documents one grep for the whole tree. It missed C-style
 // /* ponytail: */ block comments (#810), so the ledger silently skipped every
 // C/Java/CSS marker. Feed the shipped expression to real grep rather than
 // restating it here: a copied regex only tests the copy.
-const debtCopies = ['skills/ponytail-debt/SKILL.md'];
+const debtCopies = ['skills/debt/SKILL.md'];
 const debtSamples = [
   ['# ponytail: hash marker', true],
   ['#ponytail: hash marker, no space', true],
@@ -24,7 +24,7 @@ const debtSamples = [
   ['prose that merely mentions ponytail: markers stays out of the ledger', false],
 ];
 
-test('the ponytail-debt grep matches #, // and /* markers but not prose', (t) => {
+test('the debt grep matches #, // and /* markers but not prose', (t) => {
   const input = debtSamples.map(([line]) => line).join('\n') + '\n';
   const expected = debtSamples.flatMap(([line, hit], i) => (hit ? [`${i + 1}:${line}`] : []));
 
@@ -43,8 +43,8 @@ test('the ponytail-debt grep matches #, // and /* markers but not prose', (t) =>
 });
 
 // The full documented command must skip .git and whatever .gitignore ignores, in any stack (#948, #1100).
-test('the ponytail-debt scan skips .git and ignored dirs like node_modules, dist, build and .next', (t) => {
-  const cmd = fs.readFileSync(path.join(root, 'skills/ponytail-debt/SKILL.md'), 'utf8').match(/`(git grep [^`]+)`/)[1];
+test('the debt scan skips .git and ignored dirs like node_modules, dist, build and .next', (t) => {
+  const cmd = fs.readFileSync(path.join(root, 'skills/debt/SKILL.md'), 'utf8').match(/`(git grep [^`]+)`/)[1];
   const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'ponytail-debt-'));
   for (const sub of ['src', '.git', 'node_modules/pkg', 'dist', 'build', '.next']) {
     fs.mkdirSync(path.join(dir, sub), { recursive: true });

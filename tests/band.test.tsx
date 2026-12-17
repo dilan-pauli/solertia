@@ -899,11 +899,11 @@ test('review and audit run the same commands a person types', async ($, on) => {
   expect(await ui.find({ key: 'level-ultra' })).toBeDefined()
   expect(sent).toEqual([])
   await ui.press({ key: 'level-lite' })
-  expect(sent).toEqual(['/ponytail:ponytail lite'])
+  expect(sent).toEqual(['/solertia:ponytail lite'])
   sent.length = 0
   await ui.press({ key: 'review' })
   await ui.press({ key: 'audit' })
-  expect(sent).toEqual(['/ponytail:ponytail-review', '/ponytail:ponytail-audit'])
+  expect(sent).toEqual(['/solertia:review', '/solertia:audit'])
   await ui.unmount()
 })
 

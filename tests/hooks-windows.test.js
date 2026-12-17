@@ -132,8 +132,8 @@ test('every hook command points at a script that ships in hooks/', () => {
 // `if {}` wrapper that can swallow the piped prompt JSON, so stdin 'end' never
 // fires. The hook must never wait on stdin forever — that freezes the whole
 // session. It has to self-exit even when stdin stays open and empty. The
-// activate hook reads the SessionStart source from stdin too.
-for (const script of ['ponytail-mode-tracker.js', 'ponytail-activate.js']) {
+// activate hook reads the SessionStart source from stdin too, and so do the guard hooks.
+for (const script of ['ponytail-mode-tracker.js', 'ponytail-activate.js', 'guard-files.js', 'guard-git.js', 'check-edit.js', 'check-stop.js']) {
   test(`${script} self-exits when stdin never closes (no freeze)`, async () => {
     const hook = path.join(root, 'hooks', script);
     // A throwaway home: the activate fallback writes the flag and the statusline copy.

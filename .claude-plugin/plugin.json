@@ -1,10 +1,10 @@
 {
-  "name": "ponytail",
-  "version": "5.4.0",
-  "description": "Lazy senior dev mode. Forces the simplest, shortest solution that actually works: YAGNI, stdlib first, no unrequested abstractions.",
+  "name": "solertia",
+  "version": "6.0.0",
+  "description": "A task-to-PR harness for Claude Code: a sized workflow with spec and plan gates, clean-context review, guard hooks driven by a per-repo manifest, and the ponytail lazy-senior ruleset.",
   "author": {
-    "name": "Dietrich Gebert",
-    "url": "https://github.com/DietrichGebert"
+    "name": "Dilan Pauli",
+    "url": "https://github.com/dilan-pauli"
   },
   "hooks": [
     "./hooks/claude-hooks.json",

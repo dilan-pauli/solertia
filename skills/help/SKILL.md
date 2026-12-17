@@ -1,8 +1,8 @@
 ---
-name: ponytail-help
+name: help
 description: >
   Quick reference for ponytail levels, skills and commands. One-shot display.
-  Use for /ponytail-help, "ponytail help", "how do I use ponytail".
+  Use for /solertia:help, "ponytail help", "how do I use ponytail".
 ---
 
 # Ponytail Help
@@ -25,11 +25,13 @@ Level sticks until changed or session end.
 | Skill | Trigger | What it does |
 |-------|---------|--------------|
 | **ponytail** | `/ponytail` | Lazy mode itself: least new code, clear replies that name skipped work and risks. |
-| **ponytail-review** | `/ponytail-review` | Quality review of a diff: bugs, security, load, missing tests, speed, what to cut. Each finding says what goes wrong and how to fix it. |
-| **ponytail-audit** | `/ponytail-audit` | The same quality review for the whole repo, ranked. |
-| **ponytail-debt** | `/ponytail-debt` | Harvest `shortcut:` comments into a tracked ledger. |
-| **ponytail-task-to-pr** | `/ponytail-task-to-pr` | A task in, a reviewed GitHub PR out: code, PR, then review rounds until nothing is left. Runs only when you call it. |
-| **ponytail-help** | `/ponytail-help` | This card. |
+| **review** | `/solertia:review` | Quality review of a diff: bugs, security, load, missing tests, speed, what to cut. Each finding says what goes wrong and how to fix it. |
+| **audit** | `/solertia:audit` | The same quality review for the whole repo, ranked. |
+| **debt** | `/solertia:debt` | Harvest `shortcut:` comments into a tracked ledger. |
+| **task** | `/solertia:task` | A task in, a reviewed GitHub PR out: sized to a small or large path, local review, PR, then CI and comments until only your merge is left. Runs only when you call it. |
+| **setup** | `/solertia:setup` | Add the harness to a repo: `.claude/harness.json`, `AGENTS.md`, spec and plan templates, `scripts/verify.sh`. Runs only when you call it. |
+| **retro** | `/solertia:retro` | Retrospective on a finished `task` run: where it wasted tokens, drifted or reworked, and which harness edit would stop it. Runs only when you call it. |
+| **help** | `/solertia:help` | This card. |
 
 ## Deactivate
 
