@@ -58,16 +58,27 @@ own work small: briefs by path, and never paste digests or reports into prompts.
    Do not read the digests yourself first. The reviewer does that.
 
 3. **Relay the result.** Give the user the reviewer's verdict, its numbered one-line findings and the `REPORT.md`
-   path. Flag any finding marked `single occurrence` or `unverified`.
+   path. Flag any finding marked `single occurrence` or `unverified`. Say which findings are `target: project` and
+   which are `target: plugin`.
 
-4. **Let the user choose.** Ask which findings to apply: with AskUserQuestion, or in prose if there are more than
-   four.
-   - Make each approved edit in the file it names, and keep it minimal.
-   - Apply nothing the user did not approve.
-   - Commit only if the user asks.
-   - An edit to the solertia plugin itself goes to the solertia repo, not to this project.
+4. **Let the user choose.** Ask which findings to act on: with AskUserQuestion, or in prose if there are more than
+   four. Act on nothing the user did not approve.
+   - **Project findings** (`target: project`):
+     - Make each approved edit in this repo, in the file it names, and keep it minimal.
+     - Commit only if the user asks.
+   - **Plugin findings** (`target: plugin`) become one GitHub issue on the solertia repo, never an edit here.
+     - The plugin folder is Claude Code's plugin cache, which every plugin update replaces. An edit there is lost, and
+       it never reaches the solertia repo, so never edit a file under the plugin root.
+     - The repo is the `repository` field of `<this skill's folder>/../../.claude-plugin/plugin.json`.
+     - Write the issue body to a temp file. For each approved finding, copy it from `REPORT.md` as it is: the
+       evidence, the proposed edit with its plugin-relative path, the counterfactual and the cost. End the body with
+       the project name, the session id and the date.
+     - Show the user the title and body. Run `gh issue create --repo <owner/repo> --title "Retro: <project>, <date>"
+       --body-file <file>` only after they confirm.
+     - Give the user the issue URL. In a checkout of solertia, `/solertia:task <issue URL>` takes the issue to a PR.
 
 5. **Close the loop.**
-   - Say which files changed, and that the next task run is their test.
+   - Say which files changed and which issue was opened. The next task run tests the project edits. The plugin edits
+     wait for their PR in solertia.
    - If the user declined a finding with a reason, offer to save it as a feedback memory, so a later retro does not
      propose it again.

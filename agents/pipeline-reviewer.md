@@ -56,6 +56,17 @@ Work through these, but let the evidence lead; add categories the run reveals.
 - Rank by expected saving or rework avoided per run, not by how interesting the finding is. Cap the report at the 10 findings that matter most; list the rest in one line each under "Minor".
 - The gate culture is deliberate (user approval of spec, plan and merge; no faked step definitions; review by a clean-context agent, never by the writer). Propose changes within it. If you think a gate should go, argue it as a finding with its cost and risk, not as a quiet edit.
 
+## Where an edit belongs
+
+Tag every finding with its target. The user applies project edits in place, and plugin edits go to the solertia repo as
+an issue.
+- **project:** a file in the reviewed repo: `.claude/harness.json`, `AGENTS.md`, the verify script, the spec and plan
+  templates, `.claude/rules/`, CI.
+- **plugin:** a file under the plugin root: the `task`, `retro` or `review` skills, the agents, the guard hooks.
+
+When either target would fix it, prefer the project: it lands at once and changes no other repo. Choose the plugin only
+when every repo that uses solertia would hit the same problem.
+
 ## Output
 
 Write `REPORT.md` in the digest directory (the brief gives the path) using this shape:
@@ -65,10 +76,10 @@ Write `REPORT.md` in the digest directory (the brief gives the path) using this 
 ## Verdict
 3-5 lines: how the run went, the biggest cost or quality problem, what to apply first.
 ## Findings (ranked)
-### 1. <title>  [impact: high|medium|low] [evidence: pattern|single occurrence] [confidence: high|medium|low]
+### 1. <title>  [target: project|plugin] [impact: high|medium|low] [evidence: pattern|single occurrence] [confidence: high|medium|low]
 - What happened: <observation with evidence: agent, timestamp, quote or number>
 - Why: <inference, marked as such>
-- Proposed edit: <file, then a minimal unified diff or exact replacement text>
+- Proposed edit: <file, then a minimal unified diff or exact replacement text. A project file: its repo-relative path. A plugin file: its path relative to the plugin root (`skills/task/SKILL.md`), never the absolute cache path>
 - Counterfactual: <how the run would have gone differently>
 - Cost of the edit: <lines added/removed>
 (repeat)
