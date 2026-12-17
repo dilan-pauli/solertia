@@ -376,7 +376,7 @@ def run_cell(task_id, arm, model, workdir: Path):
     try:
         with open(out_path, "wb") as so, open(err_path, "wb") as se:
             # Cells live under this repo, so without these every arm (baseline too) also loads the
-            # repo's AGENTS.md, which is the ponytail ruleset, plus the user's auto-memory.
+            # repo's CLAUDE.md, which is the ponytail ruleset, plus the user's auto-memory.
             env = {**os.environ, "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"}
             proc = subprocess.Popen(cmd, cwd=str(workdir), stdout=so, stderr=se, env=env,
                                     start_new_session=(os.name != "nt"))
