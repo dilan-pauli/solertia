@@ -1,6 +1,6 @@
 {
   "name": "solertia",
-  "version": "6.1.0",
+  "version": "6.1.1",
   "description": "A task-to-PR harness for Claude Code: a sized workflow with spec and plan gates, clean-context review, guard hooks driven by a per-repo manifest, and the ponytail lazy-senior ruleset.",
   "author": {
     "name": "Dilan Pauli",

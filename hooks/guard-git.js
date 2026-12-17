@@ -40,9 +40,16 @@ function changeViolations(root, manifest) {
   const untracked = git(root, ['ls-files', '--others', '--exclude-standard']).split('\n').filter(Boolean);
   const added = {};
   let file = null;
-  for (const line of git(root, ['diff', '-U0', '--no-color', 'HEAD']).split('\n')) {
-    if (line.startsWith('+++ ')) file = line === '+++ /dev/null' ? null : line.slice(6);
-    else if (file && line.startsWith('+')) (added[file] = added[file] || []).push(line.slice(1));
+  let header = false;
+  // Fixed prefixes and no external diff whatever the user's git config says; '+++' names a file only in a header,
+  // since an added line can start with '++' too.
+  const diff = git(root, ['-c', 'diff.noprefix=false', '-c', 'core.quotePath=false', 'diff', '-U0', '--no-color',
+    '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/', 'HEAD']);
+  for (const line of diff.split('\n')) {
+    if (line.startsWith('diff --git ')) header = true;
+    else if (line.startsWith('@@')) header = false;
+    else if (header && line.startsWith('+++ ')) file = line === '+++ /dev/null' ? null : line.slice(6);
+    else if (!header && file && line.startsWith('+')) (added[file] = added[file] || []).push(line.slice(1));
   }
   for (const rel of untracked) {
     try { added[rel] = [fs.readFileSync(path.join(root, rel), 'utf8')]; } catch (e) {}

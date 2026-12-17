@@ -2,7 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { spawnSync } = require('child_process');
+const { execFileSync, spawnSync } = require('child_process');
 
 const MANIFEST = path.join('.claude', 'harness.json');
 
@@ -70,18 +70,48 @@ function findRoot(cwd) {
   }
 }
 
+// The committed manifest, when the working tree has none: deleting the file, or a branch cut before it was
+// added, must not switch the guards off.
+function committedManifest(dir) {
+  while (!fs.existsSync(dir)) dir = path.dirname(dir);
+  const git = (args) => {
+    try { return execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch (e) { return null; }
+  };
+  const top = git(['rev-parse', '--show-toplevel']);
+  if (!top) return null;
+  for (const ref of ['HEAD', 'origin/HEAD']) {
+    const text = git(['show', `${ref}:${MANIFEST.split(path.sep).join('/')}`]);
+    if (text !== null) return { root: top.trim(), text };
+  }
+  return null;
+}
+
 // { root, manifest } | { root, errors } | null when the repo has no manifest.
 function loadManifest(cwd) {
-  const root = findRoot(cwd);
-  if (!root) return null;
+  const start = path.resolve(cwd || process.env.CLAUDE_PROJECT_DIR || process.cwd());
+  const root = findRoot(start);
+  const found = root ? { root, text: fs.readFileSync(path.join(root, MANIFEST), 'utf8') } : committedManifest(start);
+  if (!found) return null;
+  return parseManifest(found.root, found.text);
+}
+
+function parseManifest(root, text) {
   let manifest;
   try {
-    manifest = JSON.parse(fs.readFileSync(path.join(root, MANIFEST), 'utf8').replace(/^﻿/, ''));
+    manifest = JSON.parse(text.replace(/^﻿/, ''));
   } catch (e) {
     return { root, errors: [`harness.json is not valid JSON: ${e.message}`] };
   }
   const errors = validate(manifest);
   return errors.length ? { root, errors } : { root, manifest };
+}
+
+// The manifest of the repo that holds the file, else the session's: a session in the main checkout editing a
+// worktree's file (or the reverse) is judged by that file's repo.
+function loadForFile(file, cwd) {
+  const abs = path.resolve(cwd || process.env.CLAUDE_PROJECT_DIR || process.cwd(), file);
+  const loaded = loadManifest(path.dirname(abs)) || loadManifest(cwd);
+  return loaded && { ...loaded, abs, rel: relative(loaded.root, abs) };
 }
 
 // Repo-relative posix path, or null when the file is outside the repo.
@@ -98,8 +128,9 @@ function matches(rel, file, patterns) {
     : path.matchesGlob(path.basename(file), p));
 }
 
-// Comment-only lines, so a rule quoted in a comment doesn't trip the scan.
-const COMMENT = /^\s*(\/\/|\/\*|\*|#)/;
+// Comment-only lines, so a rule quoted in a comment doesn't trip the scan. '#' needs a space after it: '#x' is a
+// private field in TypeScript.
+const COMMENT = /^\s*(\/\/|\/\*|\*|#(\s|!|$))/;
 
 function violations(manifest, rel, abs, text) {
   const code = text.split('\n').filter((line) => !COMMENT.test(line)).join('\n');
@@ -149,4 +180,4 @@ function onInput(handler) {
   setTimeout(finish, 1000);
 }
 
-module.exports = { MANIFEST, block, findRoot, head, loadManifest, matches, onInput, relative, runCommand, validate, violations };
+module.exports = { MANIFEST, block, findRoot, head, loadForFile, loadManifest, matches, onInput, relative, runCommand, validate, violations };
