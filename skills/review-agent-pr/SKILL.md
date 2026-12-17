@@ -1,6 +1,6 @@
 ---
 name: review-agent-pr
-description: Intent-first review of someone else's pull request, especially one written by a coding agent. Produces an evidence brief for the human reviewer covering why the change exists, whether the diff matches that intent, whether the code does what it claims when run, and what the author's harness missed (tampered tests, duplicated helpers, silent failures). No verdict. Use when the user asks to review, check, audit, or look over another person's or an agent's PR or branch, or says they were asked to review someone's change, even if they don't mention agents. For a quality review of the user's own change, use the review skill instead.
+description: Intent-first review of someone else's pull request, especially one written by a coding agent, in any repo and whatever tools made it. Produces an evidence brief for the human reviewer covering why the change exists, whether the diff matches that intent, whether the code does what it claims when run, and what the author's harness missed (tampered tests, duplicated helpers, silent failures). No verdict. Use when the user asks to review, check, audit, or look over another person's or an agent's PR or branch, or says they were asked to review someone's change, even if they don't mention agents. For a quality review of the user's own change, use the review skill instead.
 ---
 
 # Review an agent-authored PR
@@ -23,8 +23,10 @@ Two rules hold for the whole review:
 Work in a worktree on the PR's branch (EnterWorktree, then `gh pr checkout <n>`), unless the current checkout is
 already on it with no uncommitted work. The probe tests in step 4 must never touch the user's own work.
 
-If the repo has `.claude/harness.json` (solertia's manifest), use its commands: `verify.fast` in step 4, and the
-`acceptance` paths in step 5.
+The PR may come from any person, agent or tool, and the repo may not use solertia at all. Find the commands from
+what the repo has: its CI workflows, its README, its package scripts. A repo with `.claude/harness.json` (solertia's
+manifest) also gives you `verify.fast` for step 4 and the acceptance guard for step 5. Without it, skip only those two
+extras; every step still applies.
 
 Find the base branch and see what changed:
 
