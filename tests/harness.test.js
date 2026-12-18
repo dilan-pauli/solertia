@@ -201,6 +201,25 @@ test('default comment rules block warnings, session notes and commented-out code
   assert.equal(edit('src/d.js', 'const XXX = 1;', off).status, 0, 'comment rule skips code');
 });
 
+test('check-edit reminds Claude of the comment rule for each comment line it adds', (t) => {
+  const on = repo(t, { mainBranch: 'main' });
+  const edit = (rel, tool, { dir } = on) => hook('check-edit.js', { cwd: dir, tool_input: { file_path: path.join(dir, rel), ...tool } });
+  const context = (res) => (res.stdout ? JSON.parse(res.stdout).hookSpecificOutput.additionalContext : '');
+
+  const res = edit('src/a.js', { old_string: 'load();', new_string: '// load the user\nload();' });
+  assert.equal(res.status, 0, 'a reminder, not a block');
+  assert.match(context(res), /src\/a\.js:\n {2}\/\/ load the user\n.*minimum/);
+  assert.equal(edit('src/a.js', { old_string: '// load the user\nload();', new_string: '// load the user\nload(1);' }).stdout, '', 'a kept comment is not new');
+  assert.equal(edit('src/a.js', { old_string: 'x', new_string: '// see https://bugs.example.com/1\nx' }).stdout, '', 'a linked quirk');
+  assert.equal(edit('src/a.js', { old_string: 'x', new_string: '/**\n */\nx' }).stdout, '', 'bare delimiters');
+  assert.equal(edit('a.md', { content: '# Title\n* point' }).stdout, '', 'prose');
+  assert.match(context(edit('src/b.js', { edits: [{ old_string: 'a', new_string: '# why it is 37\na' }] })), /why it is 37/, 'MultiEdit');
+  assert.match(context(edit('src/c.py', { content: '# reads the config\nread()' })), /reads the config/, 'Write');
+
+  const off = repo(t, { onEdit: { commentDefaults: false } });
+  assert.equal(edit('src/a.js', { new_string: '// load the user' }, off).stdout, '', 'defaults off');
+});
+
 test('guard-git blocks a commit that adds a warning comment', (t) => {
   const { dir, git, write } = repo(t, { mainBranch: 'main' });
   write('src/a.js', 'ok();\n');

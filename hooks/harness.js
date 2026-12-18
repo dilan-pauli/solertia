@@ -136,6 +136,7 @@ const COMMENT = /^\s*(\/\/|\/\*|\*|#(\s|!|$))/;
 
 // Default `comments: true` rules. A line with a link, an issue ID or a `shortcut:` note is exempt: those are the
 // comments worth keeping.
+const PROSE = ['*.{md,mdx,markdown,txt,rst,adoc}'];
 const KEPT = '^(?!.*(https?://|#\\d|\\b[A-Z][A-Z0-9]+-\\d|shortcut:|ponytail:))';
 const COMMENT_RULES = [
   { pattern: `${KEPT}.*\\b([Nn]ever|[Mm]ust|[Rr]emember to|[Mm]ake sure|[Dd]on'?t forget)\\b`,
@@ -143,7 +144,7 @@ const COMMENT_RULES = [
   { pattern: `${KEPT}.*\\b([Aa]dded for|[Pp]er review|[Ff]or now|[Tt]emporar(y|ily)|TODO|FIXME)\\b`,
     fix: 'session notes go in the commit or PR, and a TODO or FIXME needs an issue link or ID.' },
   { pattern: '^\\s*//.*[;{}]\\s*$', fix: 'delete commented-out code; git keeps it.' },
-].map((rule) => ({ ...rule, comments: true, except: ['*.{md,mdx,markdown,txt,rst,adoc}'] }));
+].map((rule) => ({ ...rule, comments: true, except: PROSE }));
 
 function violations(manifest, rel, abs, text) {
   const onEdit = manifest.onEdit || {};
@@ -157,6 +158,15 @@ function violations(manifest, rel, abs, text) {
     .map(([rule, hit]) => (rule.comments
       ? `comment "${hit[0].trim()}" is not allowed. Fix: ${rule.fix}`
       : `/${rule.pattern}/ is forbidden here. Fix: ${rule.fix}`));
+}
+
+// Comment lines in `text` that are not in `before` and carry no link or issue ID, for the edit hook's reminder.
+function addedComments(manifest, rel, abs, text, before) {
+  if ((manifest.onEdit || {}).commentDefaults === false || matches(rel, abs, PROSE)) return [];
+  const old = new Set(before.split('\n').map((line) => line.trim()));
+  const kept = new RegExp(KEPT);
+  return text.split('\n').map((line) => line.trim())
+    .filter((line) => COMMENT.test(line) && /\w/.test(line) && kept.test(line) && !old.has(line));
 }
 
 function quote(arg) {
@@ -199,4 +209,4 @@ function onInput(handler) {
   setTimeout(finish, 1000);
 }
 
-module.exports = { MANIFEST, block, findRoot, head, loadForFile, loadManifest, matches, onInput, relative, runCommand, validate, violations };
+module.exports = { MANIFEST, addedComments, block, findRoot, head, loadForFile, loadManifest, matches, onInput, relative, runCommand, validate, violations };
