@@ -1,6 +1,6 @@
 {
   "name": "solertia",
-  "version": "6.1.1",
+  "version": "6.2.0",
   "private": true,
   "description": "A task-to-PR harness for Claude Code, with the ponytail lazy-senior ruleset.",
   "license": "MIT",

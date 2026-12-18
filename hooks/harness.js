@@ -17,7 +17,8 @@ const SHAPE = {
   acceptance: { red: S, scenarios: LIST, tests: LIST, assertion: 'regex', skip: 'regex' },
   onEdit: {
     lint: { command: 'string!', files: LIST },
-    forbidden: [{ pattern: 'regex!', files: LIST, except: LIST, fix: 'string!' }],
+    forbidden: [{ pattern: 'regex!', files: LIST, except: LIST, fix: 'string!', comments: 'boolean' }],
+    commentDefaults: 'boolean',
   },
   onStop: { command: 'string!', files: LIST },
   onCommit: LIST,
@@ -28,7 +29,8 @@ const SHAPE = {
 function check(value, shape, at, errors) {
   if (typeof shape === 'string') {
     const type = shape.replace(/!$/, '');
-    if (typeof value !== 'string') return errors.push(`${at} must be a string`);
+    const want = type === 'boolean' ? 'boolean' : 'string';
+    if (typeof value !== want) return errors.push(`${at} must be a ${want}`);
     if (type === 'regex') {
       try { new RegExp(value); } catch (e) { errors.push(`${at} is not a valid regex: ${e.message}`); }
     }
@@ -128,16 +130,43 @@ function matches(rel, file, patterns) {
     : path.matchesGlob(path.basename(file), p));
 }
 
-// Comment-only lines, so a rule quoted in a comment doesn't trip the scan. '#' needs a space after it: '#x' is a
-// private field in TypeScript.
+// Comment-only lines. Code rules skip them, so a rule quoted in a comment doesn't trip the scan; `comments: true`
+// rules scan only them. '#' needs a space after it: '#x' is a private field in TypeScript.
 const COMMENT = /^\s*(\/\/|\/\*|\*|#(\s|!|$))/;
 
+// Default `comments: true` rules. A line with a link, an issue ID or a `shortcut:` note is exempt: those are the
+// comments worth keeping.
+const PROSE = ['*.{md,mdx,markdown,txt,rst,adoc}'];
+const KEPT = '^(?!.*(https?://|#\\d|\\b[A-Z][A-Z0-9]+-\\d|shortcut:|ponytail:))';
+const COMMENT_RULES = [
+  { pattern: `${KEPT}.*\\b([Nn]ever|[Mm]ust|[Rr]emember to|[Mm]ake sure|[Dd]on'?t forget)\\b`,
+    fix: "change the code so the mistake can't be made, then drop the comment. Only an external quirk keeps a warning, with its issue link." },
+  { pattern: `${KEPT}.*\\b([Aa]dded for|[Pp]er review|[Ff]or now|[Tt]emporar(y|ily)|TODO|FIXME)\\b`,
+    fix: 'session notes go in the commit or PR, and a TODO or FIXME needs an issue link or ID.' },
+  { pattern: '^\\s*//.*[;{}]\\s*$', fix: 'delete commented-out code; git keeps it.' },
+].map((rule) => ({ ...rule, comments: true, except: PROSE }));
+
 function violations(manifest, rel, abs, text) {
-  const code = text.split('\n').filter((line) => !COMMENT.test(line)).join('\n');
-  return ((manifest.onEdit || {}).forbidden || [])
+  const onEdit = manifest.onEdit || {};
+  const lines = text.split('\n');
+  const code = lines.filter((line) => !COMMENT.test(line)).join('\n');
+  const comments = lines.filter((line) => COMMENT.test(line)).join('\n');
+  return [...(onEdit.forbidden || []), ...(onEdit.commentDefaults === false ? [] : COMMENT_RULES)]
     .filter((rule) => matches(rel, abs, rule.files || ['**']) && !matches(rel, abs, rule.except))
-    .filter((rule) => new RegExp(rule.pattern, 'm').test(code))
-    .map((rule) => `/${rule.pattern}/ is forbidden here. Fix: ${rule.fix}`);
+    .map((rule) => [rule, new RegExp(`${rule.pattern}.*`, 'm').exec(rule.comments ? comments : code)])
+    .filter(([, hit]) => hit)
+    .map(([rule, hit]) => (rule.comments
+      ? `comment "${hit[0].trim()}" is not allowed. Fix: ${rule.fix}`
+      : `/${rule.pattern}/ is forbidden here. Fix: ${rule.fix}`));
+}
+
+// Comment lines in `text` that are not in `before` and carry no link or issue ID, for the edit hook's reminder.
+function addedComments(manifest, rel, abs, text, before) {
+  if ((manifest.onEdit || {}).commentDefaults === false || matches(rel, abs, PROSE)) return [];
+  const old = new Set(before.split('\n').map((line) => line.trim()));
+  const kept = new RegExp(KEPT);
+  return text.split('\n').map((line) => line.trim())
+    .filter((line) => COMMENT.test(line) && /\w/.test(line) && kept.test(line) && !old.has(line));
 }
 
 function quote(arg) {
@@ -180,4 +209,4 @@ function onInput(handler) {
   setTimeout(finish, 1000);
 }
 
-module.exports = { MANIFEST, block, findRoot, head, loadForFile, loadManifest, matches, onInput, relative, runCommand, validate, violations };
+module.exports = { MANIFEST, addedComments, block, findRoot, head, loadForFile, loadManifest, matches, onInput, relative, runCommand, validate, violations };

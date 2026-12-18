@@ -170,6 +170,65 @@ test('check-edit scans only the new text, honours except and comments, then lint
   assert.equal(edit('src/it\'s.ts', 'fine').status, 0, 'a quote in the path reaches the linter intact');
 });
 
+test('default comment rules block warnings, session notes and commented-out code, and can be turned off', (t) => {
+  const on = repo(t, { mainBranch: 'main' });
+  const edit = (rel, text, { dir, write } = on) => {
+    write(rel, text);
+    return hook('check-edit.js', { cwd: dir, tool_input: { file_path: path.join(dir, rel), new_string: text } });
+  };
+  const warning = edit('src/a.js', '// never call this before init\ninit();');
+  assert.equal(warning.status, 2);
+  assert.match(warning.stderr, /never call this before init.*change the code/);
+  for (const bad of ['/** Must be set first. */', ' * Make sure to close it.', '# added for the login flow', '// TODO: tidy', '// FIXME later', '//   cache.clear();', '// if (x) {']) {
+    assert.equal(edit('src/b.js', bad).status, 2, bad);
+  }
+  for (const ok of [
+    '// Safari must get the prefixed name (https://bugs.webkit.org/show_bug.cgi?id=1)',
+    '// TODO(#42): drop once the API ships',
+    '// FIXME ABC-12',
+    '// shortcut: one process only for now, move to a lock when we scale',
+    '// 37 is the vendor\'s page size, not ours',
+    'const never = mustRun();',
+  ]) {
+    assert.equal(edit('src/c.js', ok).status, 0, ok);
+  }
+  assert.equal(edit('docs/a.md', '# You must read this\n* Never skip it').status, 0, 'prose is not code');
+  assert.equal(validate({ onEdit: { commentDefaults: 'no' } })[0], 'harness.json.onEdit.commentDefaults must be a boolean');
+
+  const off = repo(t, { onEdit: { commentDefaults: false, forbidden: [{ pattern: 'XXX', comments: true, fix: 'link it' }] } });
+  assert.equal(edit('src/d.js', '// never mind', off).status, 0, 'defaults off');
+  assert.match(edit('src/d.js', '// XXX here', off).stderr, /XXX here.*link it/, 'repo comment rule');
+  assert.equal(edit('src/d.js', 'const XXX = 1;', off).status, 0, 'comment rule skips code');
+});
+
+test('check-edit reminds Claude of the comment rule for each comment line it adds', (t) => {
+  const on = repo(t, { mainBranch: 'main' });
+  const edit = (rel, tool, { dir } = on) => hook('check-edit.js', { cwd: dir, tool_input: { file_path: path.join(dir, rel), ...tool } });
+  const context = (res) => (res.stdout ? JSON.parse(res.stdout).hookSpecificOutput.additionalContext : '');
+
+  const res = edit('src/a.js', { old_string: 'load();', new_string: '// load the user\nload();' });
+  assert.equal(res.status, 0, 'a reminder, not a block');
+  assert.match(context(res), /src\/a\.js:\n {2}\/\/ load the user\n.*minimum/);
+  assert.equal(edit('src/a.js', { old_string: '// load the user\nload();', new_string: '// load the user\nload(1);' }).stdout, '', 'a kept comment is not new');
+  assert.equal(edit('src/a.js', { old_string: 'x', new_string: '// see https://bugs.example.com/1\nx' }).stdout, '', 'a linked quirk');
+  assert.equal(edit('src/a.js', { old_string: 'x', new_string: '/**\n */\nx' }).stdout, '', 'bare delimiters');
+  assert.equal(edit('a.md', { content: '# Title\n* point' }).stdout, '', 'prose');
+  assert.match(context(edit('src/b.js', { edits: [{ old_string: 'a', new_string: '# why it is 37\na' }] })), /why it is 37/, 'MultiEdit');
+  assert.match(context(edit('src/c.py', { content: '# reads the config\nread()' })), /reads the config/, 'Write');
+
+  const off = repo(t, { onEdit: { commentDefaults: false } });
+  assert.equal(edit('src/a.js', { new_string: '// load the user' }, off).stdout, '', 'defaults off');
+});
+
+test('guard-git blocks a commit that adds a warning comment', (t) => {
+  const { dir, git, write } = repo(t, { mainBranch: 'main' });
+  write('src/a.js', 'ok();\n');
+  git('add', '.');
+  git('commit', '-q', '-m', 'init');
+  write('src/a.js', 'ok();\n// remember to call ok first\n');
+  assert.match(hook('guard-git.js', { cwd: dir, tool_input: { command: 'git commit -am x' } }).stderr, /src\/a\.js: comment/);
+});
+
 test('check-stop runs onStop only when a covered file changed, and never twice in a row', (t) => {
   const { dir, git, write } = repo(t, { onStop: { command: `${node} -e "process.exit(1)"`, files: ['**/*.ts'] } });
   write('a.md', 'x');

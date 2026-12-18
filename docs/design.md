@@ -98,7 +98,11 @@ Every key is optional. A missing key turns that check off. ride-signup's values 
 
 Rules for the manifest:
 - Patterns are globs matched with `path.matchesGlob` (Node 22). Regexes are JavaScript.
-- `forbidden` scans only the text just written, minus comment-only lines, as `forbidden-patterns.sh` does.
+- `forbidden` scans only the text just written, minus comment-only lines, as `forbidden-patterns.sh` does. A rule with
+  `"comments": true` scans only the comment-only lines instead. Default comment rules (warning words, session notes,
+  an unlinked `TODO`/`FIXME`, commented-out code) apply to every file except prose; a line with a link, an issue ID
+  or `shortcut:` passes. Any other comment line an edit adds gets a non-blocking reminder of the rule
+  (`additionalContext`). `"commentDefaults": false` turns both off.
 - `{file}` and `{slug}` are the only placeholders.
 - Commands run from the session's working tree, not `CLAUDE_PROJECT_DIR`. That is the `session-root` rule from
   ride-signup, so worktrees are judged against their own branch.
@@ -225,7 +229,7 @@ Each hook first finds the manifest. With none in the working tree or in git, it 
 |---|---|---|---|
 | `guard-files.js` | PreToolUse `Read\|Edit\|Write\|MultiEdit` | `protect`: no reads, no edits, immutable files that already exist | `protect-files.sh` |
 | `guard-git.js` | PreToolUse `Bash` | no push to `mainBranch`, no force push, no `gh pr merge`; on `git commit`, runs the forbidden scan on the change against `HEAD` (untracked files included) and `onCommit` | `pre-push-gate.sh`, `pre-commit-gate.sh`, deny rules |
-| `check-edit.js` | PostToolUse `Edit\|Write\|MultiEdit` | `onEdit.forbidden` on the text just written, then `onEdit.lint` | `forbidden-patterns.sh`, `lint-edited.sh` |
+| `check-edit.js` | PostToolUse `Edit\|Write\|MultiEdit` | `onEdit.forbidden` on the text just written, then `onEdit.lint`, then a reminder for each comment line added | `forbidden-patterns.sh`, `lint-edited.sh` |
 | `check-stop.js` | Stop | `onStop` when files matching it changed | `typecheck-gate.sh` |
 
 The `plugin.json` manifest reference has no permissions field. Whether a `settings.json` at the plugin root accepts
