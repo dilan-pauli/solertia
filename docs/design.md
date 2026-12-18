@@ -98,7 +98,10 @@ Every key is optional. A missing key turns that check off. ride-signup's values 
 
 Rules for the manifest:
 - Patterns are globs matched with `path.matchesGlob` (Node 22). Regexes are JavaScript.
-- `forbidden` scans only the text just written, minus comment-only lines, as `forbidden-patterns.sh` does.
+- `forbidden` scans only the text just written, minus comment-only lines, as `forbidden-patterns.sh` does. A rule with
+  `"comments": true` scans only the comment-only lines instead. Default comment rules (warning words, session notes,
+  an unlinked `TODO`/`FIXME`, commented-out code) apply to every file except prose; a line with a link, an issue ID
+  or `shortcut:` passes. `"commentDefaults": false` turns them off.
 - `{file}` and `{slug}` are the only placeholders.
 - Commands run from the session's working tree, not `CLAUDE_PROJECT_DIR`. That is the `session-root` rule from
   ride-signup, so worktrees are judged against their own branch.

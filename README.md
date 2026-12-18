@@ -65,6 +65,8 @@ It is a settings file that tells solertia what "good" means in this repo. Two th
 | `"protect": { "immutable": { "db/migrations/*.sql": "add a new migration" } }` | an existing migration can't be edited; a new one can be written |
 | `"mainBranch": "main"` | `git push origin main`, a push while on main, any force push, `gh pr merge` → blocked |
 | `"onEdit": { "forbidden": [{ "pattern": "console\\.log\\(", "files": ["src/**"], "fix": "use the logger" }] }` | Claude writes `console.log` → told to fix it at once |
+| `"onEdit": { "forbidden": [{ "pattern": "XXX", "comments": true, "fix": "link an issue" }] }` | the rule scans comment lines only |
+| `"onEdit": { "commentDefaults": false }` | turns off the default comment rules: by default, a new comment saying "never" or "must", a session note (`for now`, `per review`), a `TODO` with no issue link, or commented-out code → told to fix it |
 | `"onEdit": { "lint": { "command": "eslint {file}", "files": ["src/**/*.ts"] } }` | each edited file is linted |
 | `"onStop": { "command": "pnpm typecheck", "files": ["**/*.ts"] }` | Claude can't end its turn while the typecheck fails |
 | `"onCommit": ["pnpm lint", "pnpm typecheck"]` | `git commit` waits for these, and for the forbidden scan over the whole change |
@@ -79,7 +81,7 @@ It is a settings file that tells solertia what "good" means in this repo. Two th
 | `"acceptance": { "red": "...", "scenarios": [...], "tests": [...], "assertion": "...", "skip": "..." }` | proves new acceptance tests fail first; the acceptance guard watches these files |
 | `"browserCheck": { "appUrl": "...", "personas": "..." }` | how the runtime evaluator finds the app and signs in |
 
-Every key is optional: a missing key turns that check off. A repo with no `harness.json` gets nothing from the hooks.
+Every key is optional: a missing key turns that check off. The one exception is the default comment rules, which stay on until `commentDefaults` is `false`. A repo with no `harness.json` gets nothing from the hooks.
 A wrong one blocks with a message naming the bad key, and `.claude/harness.json` itself stays editable so you can fix
 it. Changes take effect on the next tool call: the hooks read the file fresh each time.
 

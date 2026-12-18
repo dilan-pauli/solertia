@@ -57,6 +57,13 @@ This is a report the user asked for, so give it in full.
    - split: one function doing several unrelated jobs, so it is hard to read
      or test. Split by job, never by line count, and never into helpers that
      exist only to make a function shorter.
+   - comment: a comment line the diff adds or edits that is not an external
+     quirk with its link, and not a non-obvious *why* a reader would
+     otherwise "fix" back. Narration, a doc comment restating a value, a
+     test comment repeating its assertion, session notes (`added for X`,
+     `per review`), commented-out code, and a comment the change made stale
+     are all findings. Give the line. A warning comment ("never", "must") is
+     fixed by changing the code so the mistake can't happen.
 
 ## 3. Check before you report
 

@@ -99,7 +99,8 @@ reviewer's standard.
 For each step:
 1. Write a failing test.
 2. Write the minimal code that passes it.
-3. Refactor.
+3. Refactor. Read every comment line you added or edited: keep only an external quirk with its link, or a *why* the
+   code can't show. Delete narration and comments your change made stale.
 4. Run `verify.fast`.
 5. Commit with explicit paths (`git add <paths>`, never `-A`). Reference the issue if there is one.
 
