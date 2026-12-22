@@ -62,7 +62,8 @@ sibling folder `../review/SKILL.md`.
 
 ## 2. Spec and failing acceptance tests (large path only; gate 1)
 
-- **Interview first.** Ask 3 to 5 questions with AskUserQuestion, each with a recommended answer, about:
+- **Interview first.** Ask what the repo cannot answer with AskUserQuestion (at most 4 questions per call), each with a
+  recommended answer. Cover what is still open in:
   - scope
   - roles
   - edge cases
@@ -122,7 +123,7 @@ you go past it.
 - **Spawn the reviewer:** `solertia:reviewer`. If that agent type is missing, use general-purpose and open with "Read
   `<this skill's folder>/../../agents/reviewer.md` and follow it exactly."
   - The brief holds paths only: the spec and plan (or `task.md`), the base ref, the slug, and the guard path
-    (`<this skill's folder>/scripts/check-acceptance.js`).
+    (`<this skill's folder>/scripts/check-acceptance.js`), and the review skill path (`<this skill's folder>/../review/SKILL.md`).
   - Never paste diffs or summaries into it. Its value is that it does not share your context.
 - **Large path with UI ACs:** also spawn `solertia:runtime-evaluator` with the spec path and the persona hints from
   the plan.
