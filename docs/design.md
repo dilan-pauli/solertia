@@ -146,7 +146,7 @@ evaluate.
 
 ### 2. Spec and failing acceptance tests (large path only, gate 1)
 
-- Interview the user with 3 to 5 questions, each with a recommended answer. Read `docs.glossary` and the related code
+- Interview the user, with a recommended answer for each question. Read `docs.glossary` and the related code
   first, so each question covers only what the repo cannot answer.
 - Write the spec in `docs.specs/<slug>.md` from the template. ACs use EARS form, and each AC links to its test.
 - Write the acceptance tests in the project's framework. Prove they fail with `acceptance.red`.
@@ -176,7 +176,7 @@ in the decision log and tell the user before going past the approved scope.
 
 ### 6. Local review (rounds until no blocking findings, maximum 2)
 
-- Spawn `solertia:reviewer` with paths only: the spec and plan (or `task.md`) and the base ref. Never paste diffs or
+- Spawn `solertia:reviewer` with paths only: the spec and plan (or `task.md`), the base ref and the review skill. Never paste diffs or
   summaries into the brief.
 - On the large path with UI ACs, also spawn `solertia:runtime-evaluator`.
 - Sort every finding against the spec:

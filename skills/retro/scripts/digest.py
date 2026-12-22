@@ -320,7 +320,7 @@ def digest_subagent(info: dict[str, Any], since: float | None, out_dir: Path, ma
         f"- cache tiers (creation tokens): 5-minute {fmt_k(tier5)}, 1-hour {fmt_k(tier1)}",
         f"- cold turns (cache read under 50% of the prior turn's context): {cold['turns']} turns, {fmt_k(cold['cache_create'])} cache-create tokens; gaps before them: {', '.join(cold_gaps[:10]) or 'n/a'}",
         f"- brief: {len(brief)} chars, {brief.count(chr(10)) + 1} lines -> briefs/{label}.md",
-        f"- hand-back (from {hb_src}): {len(handback)} chars, {handback.count(chr(10)) + 1 if handback else 0} lines -> handbacks/{label}.md (house rule: at most ~25 lines). Other candidates: {others}",
+        f"- hand-back (from {hb_src}): {len(handback)} chars, {handback.count(chr(10)) + 1 if handback else 0} lines -> handbacks/{label}.md (limit: the Output section of the agent file). Other candidates: {others}",
         f"- tool calls: " + ", ".join(f"{k}×{v}" for k, v in tools.most_common()),
         "",
         f"## Test/lint/typecheck-looking commands (approximate match) ({len(test_runs)})",

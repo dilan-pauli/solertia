@@ -78,7 +78,7 @@ function getPonytailInstructions(mode) {
   const configuredMode = normalizePersistedMode(mode) || DEFAULT_MODE;
 
   if (INDEPENDENT_MODES.has(configuredMode)) {
-    return 'PONYTAIL MODE ACTIVE — level: ' + configuredMode + '. Behavior defined by /ponytail-' + configuredMode + ' skill.';
+    return 'PONYTAIL MODE ACTIVE — level: ' + configuredMode + '. Behavior defined by /solertia:' + configuredMode + ' skill.';
   }
 
   const effectiveMode = normalizeMode(configuredMode) || DEFAULT_MODE;

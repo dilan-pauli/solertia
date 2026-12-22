@@ -55,4 +55,5 @@ Write the full report to `/tmp/solertia/<slug>/review-<n>.md` with Bash (`mkdir 
 - **Non-blocking**, one line each: `ID · severity · file:line · problem`
 - the report path
 
-Mark any finding you could not verify as `unverified`. Do not pad the list: three real findings beat ten speculative ones.
+Report every finding that names a concrete failure, whatever its severity. Mark one you could not verify as `unverified`; the
+writer sorts them.
